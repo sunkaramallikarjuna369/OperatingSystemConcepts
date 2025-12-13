@@ -65,19 +65,16 @@
         </div>
     </div>
 
-    <script type="importmap">
-    {
-        "imports": {
-            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-            "three/examples/jsm/controls/OrbitControls": "https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js"
-        }
-    }
-    </script>
-    <script type="module">
-        import { initScene, detectDeadlock, runBankersAlgorithm, resetVisualization, resetCamera } from './scene.js';
-
-        document.addEventListener('DOMContentLoaded', () => {
-            const container = document.getElementById('scene-container');
+    <!-- Three.js library (global build - using 0.128.0 for file:// compatibility) -->
+    <script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
+    <script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    
+    <!-- Scene script -->
+    <script src="scene.js"></script>
+    <script>
+        // Initialize scene when DOM is ready
+        document.addEventListener('DOMContentLoaded', function() {
+            var container = document.getElementById('scene-container');
             initScene(container);
 
             document.getElementById('btn-detect').addEventListener('click', detectDeadlock);

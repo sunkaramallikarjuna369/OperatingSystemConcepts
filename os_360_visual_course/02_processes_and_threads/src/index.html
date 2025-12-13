@@ -84,32 +84,31 @@
         </div>
     </div>
 
-    <script type="importmap">
-    {
-        "imports": {
-            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-            "three/examples/jsm/controls/OrbitControls": "https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js"
-        }
-    }
-    </script>
-    <script type="module">
-        import { initScene, simulateContextSwitch, simulateFork, setSimulationSpeed, resetCamera } from './scene.js';
-
-        document.addEventListener('DOMContentLoaded', () => {
-            const container = document.getElementById('scene-container');
+    <!-- Three.js library (global build - using 0.128.0 for file:// compatibility) -->
+    <script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
+    <script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    
+    <!-- Scene script -->
+    <script src="scene.js"></script>
+    <script>
+        // Initialize scene when DOM is ready
+        document.addEventListener('DOMContentLoaded', function() {
+            var container = document.getElementById('scene-container');
             initScene(container);
 
             document.getElementById('btn-context-switch').addEventListener('click', simulateContextSwitch);
             document.getElementById('btn-fork').addEventListener('click', simulateFork);
             document.getElementById('btn-reset').addEventListener('click', resetCamera);
             
-            const speedSlider = document.getElementById('speed-slider');
-            const speedValue = document.getElementById('speed-value');
-            speedSlider.addEventListener('input', (e) => {
-                const speed = parseFloat(e.target.value);
-                setSimulationSpeed(speed);
-                speedValue.textContent = speed.toFixed(1) + 'x';
-            });
+            var speedSlider = document.getElementById('speed-slider');
+            var speedValue = document.getElementById('speed-value');
+            if (speedSlider && speedValue) {
+                speedSlider.addEventListener('input', function(e) {
+                    var speed = parseFloat(e.target.value);
+                    if (typeof setSimulationSpeed === 'function') setSimulationSpeed(speed);
+                    speedValue.textContent = speed.toFixed(1) + 'x';
+                });
+            }
         });
     </script>
 </body>

@@ -1,0 +1,586 @@
+/**
+ * 02_processes_and_threads - 360° Interactive Visualization
+ * 
+ * This scene represents processes in a futuristic city.
+ * Threads are visualized lights inside each building.
+ * Process states are shown halos around buildings.
+ */
+
+
+// Type definitions
+// Configuration
+const CONFIG = {
+    colors: {
+        new: 0x4488ff,
+        ready: 0xffdd00,
+        running: 0x00ff88,
+        waiting: 0xff8844,
+        terminated: 0x666666,
+        thread: 0xffffff,
+        cpu: 0x00ffff,
+        background: 0x0a0a1a,
+    },
+    cityRadius: 12,
+    buildingBaseSize: 1.2,
+};
+
+// Global state
+let scene;
+let camera;
+let renderer;
+let controls;
+let cpuTower;
+let processes = [];
+let clock;
+let selectedProcess = null;
+let infoPanel;
+let runningProcessIndex = 0;
+let simulationSpeed = 1;
+
+/**
+ * Initialize the Three.js scene
+ */
+function initScene(container){
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(CONFIG.colors.background);
+    scene.fog = new THREE.Fog(CONFIG.colors.background, 20, 60);
+    
+    camera = new THREE.PerspectiveCamera(
+        60,
+        container.clientWidth / container.clientHeight,
+        0.1,
+        1000
+    );
+    camera.position.set(18, 12, 18);
+    
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.shadowMap.enabled = true;
+    container.appendChild(renderer.domElement);
+    
+    controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.minDistance = 10;
+    controls.maxDistance = 40;
+    controls.maxPolarAngle = Math.PI * 0.45;
+    controls.minPolarAngle = Math.PI * 0.1;
+    
+    clock = new THREE.Clock();
+    
+    createCityPlatform();
+    createCPUTower();
+    createProcessBuildings();
+    createStarfield();
+    addLighting();
+    createInfoPanel(container);
+    
+    window.addEventListener('resize', function() { onWindowResize(container); });
+    renderer.domElement.addEventListener('click', onMouseClick);
+    
+    animate();
+}
+
+/**
+ * Create the circular city platform
+ */
+function createCityPlatform() {
+    // Main platform
+    const platformGeometry = new THREE.CylinderGeometry(16, 16, 0.5, 64);
+    const platformMaterial = new THREE.MeshStandardMaterial({
+        color: 0x1a1a2e,
+        metalness: 0.8,
+        roughness: 0.3,
+    });
+    const platform = new THREE.Mesh(platformGeometry, platformMaterial);
+    platform.position.y = -0.25;
+    platform.receiveShadow = true;
+    scene.add(platform);
+    
+    // Grid lines
+    const gridHelper = new THREE.GridHelper(30, 30, 0x00ffff, 0x003333);
+    gridHelper.position.y = 0.01;
+    scene.add(gridHelper);
+    
+    // Outer ring
+    const ringGeometry = new THREE.TorusGeometry(16, 0.1, 8, 64);
+    const ringMaterial = new THREE.MeshBasicMaterial({ color: 0x00ffff });
+    const ring = new THREE.Mesh(ringGeometry, ringMaterial);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.1;
+    scene.add(ring);
+}
+
+/**
+ * Create the central CPU tower
+ */
+function createCPUTower() {
+    cpuTower = new THREE.Group();
+    
+    // Main tower body
+    const towerGeometry = new THREE.CylinderGeometry(1, 1.5, 6, 8);
+    const towerMaterial = new THREE.MeshStandardMaterial({
+        color: CONFIG.colors.cpu,
+        emissive: CONFIG.colors.cpu,
+        emissiveIntensity: 0.3,
+        metalness: 0.9,
+        roughness: 0.1,
+    });
+    const tower = new THREE.Mesh(towerGeometry, towerMaterial);
+    tower.position.y = 3;
+    tower.castShadow = true;
+    cpuTower.add(tower);
+    
+    // Glowing core
+    const coreGeometry = new THREE.SphereGeometry(0.8, 32, 32);
+    const coreMaterial = new THREE.MeshBasicMaterial({
+        color: CONFIG.colors.cpu,
+        transparent: true,
+        opacity: 0.8,
+    });
+    const core = new THREE.Mesh(coreGeometry, coreMaterial);
+    core.position.y = 5;
+    cpuTower.add(core);
+    
+    // Energy rings
+    for (let i = 0; i < 3; i++){
+        const ringGeometry = new THREE.TorusGeometry(1.2 + i * 0.3, 0.03, 8, 32);
+        const ringMaterial = new THREE.MeshBasicMaterial({
+            color: CONFIG.colors.cpu,
+            transparent: true,
+            opacity: 0.5 - i * 0.1,
+        });
+        const ring = new THREE.Mesh(ringGeometry, ringMaterial);
+        ring.position.y = 5;
+        ring.rotation.x = Math.PI / 2;
+        ring.userData = { rotationSpeed: 0.5 + i * 0.2 };
+        cpuTower.add(ring);
+    }
+    
+    cpuTower.userData = { type: 'cpu', name: 'CPU' };
+    scene.add(cpuTower);
+}
+
+/**
+ * Create process buildings around the city
+ */
+function createProcessBuildings() {
+    const processData = [
+        { name: 'Web Browser', threads: 4, height: 4 },
+        { name: 'Text Editor', threads: 2, height: 2.5 },
+        { name: 'File Manager', threads: 3, height: 3 },
+        { name: 'Terminal', threads: 2, height: 2 },
+        { name: 'Music Player', threads: 3, height: 2.8 },
+        { name: 'System Monitor', threads: 2, height: 2.2 },
+        { name: 'Compiler', threads: 4, height: 3.5 },
+        { name: 'Database', threads: 5, height: 4.5 },
+    ];
+    
+    const states = ['running', 'ready', 'ready', 'waiting', 'ready', 'waiting', 'ready', 'ready'];
+    
+    processData.forEach((data, index)=> {
+        const angle = (index / processData.length) * Math.PI * 2;
+        const process = createProcessBuilding(
+            index + 1,
+            data.name,
+            data.height,
+            data.threads,
+            states[index],
+            angle
+        );
+        processes.push(process);
+    });
+}
+
+/**
+ * Create a single process building
+ */
+function createProcessBuilding(id, name, height, threadCount, state, angle){
+    const building = new THREE.Group();
+    
+    const x = Math.cos(angle) * CONFIG.cityRadius;
+    const z = Math.sin(angle) * CONFIG.cityRadius;
+    building.position.set(x, 0, z);
+    
+    // Building body
+    const bodyGeometry = new THREE.BoxGeometry(
+        CONFIG.buildingBaseSize,
+        height,
+        CONFIG.buildingBaseSize
+    );
+    const bodyMaterial = new THREE.MeshStandardMaterial({
+        color: 0x2a2a4a,
+        metalness: 0.7,
+        roughness: 0.3,
+    });
+    const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+    body.position.y = height / 2;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    building.add(body);
+    
+    // Windows (emissive strips)
+    const windowCount = Math.floor(height / 0.5);
+    for (let i = 0; i < windowCount; i++){
+        const windowGeometry = new THREE.BoxGeometry(
+            CONFIG.buildingBaseSize + 0.02,
+            0.15,
+            CONFIG.buildingBaseSize + 0.02
+        );
+        const windowMaterial = new THREE.MeshBasicMaterial({
+            color: 0x88aaff,
+            transparent: true,
+            opacity: 0.6,
+        });
+        const windowMesh = new THREE.Mesh(windowGeometry, windowMaterial);
+        windowMesh.position.y = 0.5 + i * 0.5;
+        building.add(windowMesh);
+    }
+    
+    // State halo
+    const haloGeometry = new THREE.TorusGeometry(1, 0.08, 8, 32);
+    const haloMaterial = new THREE.MeshBasicMaterial({
+        color: CONFIG.colors[state],
+        transparent: true,
+        opacity: 0.8,
+    });
+    const halo = new THREE.Mesh(haloGeometry, haloMaterial);
+    halo.rotation.x = Math.PI / 2;
+    halo.position.y = 0.1;
+    building.add(halo);
+    
+    // Create threads
+    const threads = [];
+    for (let i = 0; i < threadCount; i++){
+        const threadGeometry = new THREE.SphereGeometry(0.1, 8, 8);
+        const threadMaterial = new THREE.MeshBasicMaterial({
+            color: CONFIG.colors.thread,
+        });
+        const threadMesh = new THREE.Mesh(threadGeometry, threadMaterial);
+        
+        const offsetX = (Math.random() - 0.5) * 0.6;
+        const offsetZ = (Math.random() - 0.5) * 0.6;
+        threadMesh.position.set(offsetX, Math.random() * height, offsetZ);
+        building.add(threadMesh);
+        
+        threads.push({
+            mesh: threadMesh,
+            position: threadMesh.position.y,
+            speed: 0.5 + Math.random() * 0.5,
+            direction: Math.random() > 0.5 ? 1 : -1,
+            state: 'running',
+        });
+    }
+    
+    building.userData = { type: 'process', id, name };
+    scene.add(building);
+    
+    // Connection beam to CPU (for running process)
+    if (state === 'running'){
+        createCPUBeam(building.position);
+    }
+    
+    return {
+        id,
+        name,
+        building,
+        state,
+        threads,
+        halo,
+        angle,
+        height,
+    };
+}
+
+/**
+ * Create a beam connecting a process to the CPU
+ */
+function createCPUBeam(processPosition){
+    const points = [
+        processPosition.clone().add(new THREE.Vector3(0, 2, 0)),
+        new THREE.Vector3(0, 5, 0),
+    ];
+    
+    const geometry = new THREE.BufferGeometry().setFromPoints(points);
+    const material = new THREE.LineBasicMaterial({
+        color: CONFIG.colors.running,
+        transparent: true,
+        opacity: 0.6,
+    });
+    
+    const beam = new THREE.Line(geometry, material);
+    scene.add(beam);
+    return beam;
+}
+
+/**
+ * Create starfield background
+ */
+function createStarfield() {
+    const starsGeometry = new THREE.BufferGeometry();
+    const positions = [];
+    
+    for (let i = 0; i < 1500; i++){
+        const x = (Math.random() - 0.5) * 150;
+        const y = Math.random() * 80 + 10;
+        const z = (Math.random() - 0.5) * 150;
+        positions.push(x, y, z);
+    }
+    
+    starsGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    
+    const starsMaterial = new THREE.PointsMaterial({
+        color: 0xffffff,
+        size: 0.15,
+        transparent: true,
+        opacity: 0.8,
+    });
+    
+    const stars = new THREE.Points(starsGeometry, starsMaterial);
+    scene.add(stars);
+}
+
+/**
+ * Add lighting to the scene
+ */
+function addLighting() {
+    const ambientLight = new THREE.AmbientLight(0x404060, 0.4);
+    scene.add(ambientLight);
+    
+    const cpuLight = new THREE.PointLight(CONFIG.colors.cpu, 1, 30);
+    cpuLight.position.set(0, 6, 0);
+    cpuLight.castShadow = true;
+    scene.add(cpuLight);
+    
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 0.5);
+    directionalLight.position.set(10, 20, 10);
+    directionalLight.castShadow = true;
+    scene.add(directionalLight);
+}
+
+/**
+ * Create info panel
+ */
+function createInfoPanel(container){
+    infoPanel = document.createElement('div');
+    infoPanel.id = 'info-panel';
+    infoPanel.style.cssText = `
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        width: 300px;
+        padding: 20px;
+        background: rgba(0, 20, 40, 0.9);
+        border: 1px solid #00ffff;
+        border-radius: 10px;
+        color: white;
+        font-family: 'Segoe UI', Arial, sans-serif;
+        display: none;
+    `;
+    container.appendChild(infoPanel);
+}
+
+/**
+ * Update info panel with PCB information
+ */
+function showPCBInfo(process){
+    const pcb = {
+        pid: process.id,
+        name: process.name,
+        state: process.state,
+        priority: Math.floor(Math.random() * 10) + 1,
+        memoryUsage: Math.floor(process.height * 100),
+        threadCount: process.threads.length,
+    };
+    
+    const stateColor = CONFIG.colors[process.state].toString(16).padStart(6, '0');
+    
+    infoPanel.innerHTML = `
+        <h3 style="color: #00ffff; margin: 0 0 15px 0;">Process Control Block</h3>
+        <div style="margin-bottom: 10px;">
+            <strong>PID:</strong> ${pcb.pid}
+        </div>
+        <div style="margin-bottom: 10px;">
+            <strong>Name:</strong> ${pcb.name}
+        </div>
+        <div style="margin-bottom: 10px;">
+            <strong>State:</strong> 
+            <span style="color: #${stateColor}; text-transform: uppercase;">${pcb.state}</span>
+        </div>
+        <div style="margin-bottom: 10px;">
+            <strong>Priority:</strong> ${pcb.priority}
+        </div>
+        <div style="margin-bottom: 10px;">
+            <strong>Memory:</strong> ${pcb.memoryUsage} MB
+        </div>
+        <div style="margin-bottom: 10px;">
+            <strong>Threads:</strong> ${pcb.threadCount}
+        </div>
+        <p style="margin-top: 15px; font-size: 0.85rem; color: #88aacc;">
+            A process is a running program. Each process has its own memory space and resources.
+        </p>
+    `;
+    infoPanel.style.display = 'block';
+}
+
+/**
+ * Handle mouse click
+ */
+function onMouseClick(event){
+    const rect = renderer.domElement.getBoundingClientRect();
+    const mouse = new THREE.Vector2(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1
+    );
+    
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(mouse, camera);
+    
+    const intersects = raycaster.intersectObjects(scene.children, true);
+    
+    for (const intersect of intersects){
+        let obj = intersect.object;
+        while (obj.parent && !obj.userData.type){
+            obj = obj.parent;
+        }
+        
+        if (obj.userData.type === 'process'){
+            const process = processes.find(p => p.id === obj.userData.id);
+            if (process){
+                selectedProcess = process;
+                showPCBInfo(process);
+                return;
+            }
+        } else if (obj.userData.type === 'cpu'){
+            infoPanel.innerHTML = `
+                <h3 style="color: #00ffff; margin: 0 0 15px 0;">CPU (Central Processing Unit)</h3>
+                <p style="line-height: 1.6;">
+                    The CPU executes one process at a time. The scheduler decides which process 
+                    runs next from the ready queue.
+                </p>
+                <p style="margin-top: 10px; font-size: 0.85rem; color: #88aacc;">
+                    Currently running: ${processes.find(p => p.state === 'running')?.name || 'None'}
+                </p>
+            `;
+            infoPanel.style.display = 'block';
+            return;
+        }
+    }
+}
+
+/**
+ * Handle window resize
+ */
+function onWindowResize(container){
+    camera.aspect = container.clientWidth / container.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(container.clientWidth, container.clientHeight);
+}
+
+/**
+ * Update process state and visuals
+ */
+function updateProcessState(process, newState){
+    process.state = newState;
+    (process.halo.material).color.setHex(CONFIG.colors[newState]);
+}
+
+/**
+ * Animation loop
+ */
+function animate() {
+    requestAnimationFrame(animate);
+    
+    const delta = clock.getDelta() * simulationSpeed;
+    const time = clock.getElapsedTime();
+    
+    controls.update();
+    
+    // Animate CPU tower
+    if (cpuTower){
+        cpuTower.children.forEach((child)=> {
+            if (child.userData.rotationSpeed){
+                child.rotation.z += delta * child.userData.rotationSpeed;
+            }
+        });
+        
+        // Pulse the core
+        const core = cpuTower.children[1];
+        if (core){
+            const scale = 1 + Math.sin(time * 3) * 0.1;
+            core.scale.set(scale, scale, scale);
+        }
+    }
+    
+    // Animate threads inside buildings
+    processes.forEach((process)=> {
+        process.threads.forEach((thread)=> {
+            thread.position += delta * thread.speed * thread.direction;
+            
+            if (thread.position > process.height - 0.5){
+                thread.direction = -1;
+            } else if (thread.position < 0.5){
+                thread.direction = 1;
+            }
+            
+            thread.mesh.position.y = thread.position;
+        });
+        
+        // Pulse halo for running process
+        if (process.state === 'running'){
+            const opacity = 0.6 + Math.sin(time * 4) * 0.3;
+            (process.halo.material).opacity = opacity;
+        }
+    });
+    
+    renderer.render(scene, camera);
+}
+
+/**
+ * Simulate a context switch
+ */
+function simulateContextSwitch() {
+    const readyProcesses = processes.filter(p => p.state === 'ready');
+    const runningProcess = processes.find(p => p.state === 'running');
+    
+    if (runningProcess && readyProcesses.length > 0){
+        updateProcessState(runningProcess, 'ready');
+        const nextProcess = readyProcesses[Math.floor(Math.random() * readyProcesses.length)];
+        updateProcessState(nextProcess, 'running');
+    }
+}
+
+/**
+ * Simulate fork operation
+ */
+function simulateFork() {
+    const runningProcess = processes.find(p => p.state === 'running');
+    if (runningProcess){
+        console.log(`Forking process: ${runningProcess.name}`);
+        // Visual feedback would be added here
+    }
+}
+
+/**
+ * Set simulation speed
+ */
+function setSimulationSpeed(speed){
+    simulationSpeed = speed;
+}
+
+/**
+ * Reset camera
+ */
+function resetCamera() {
+    camera.position.set(18, 12, 18);
+    controls.target.set(0, 0, 0);
+    controls.update();
+}
+
+// Expose functions globally
+window.initScene = initScene;
+window.simulateContextSwitch = simulateContextSwitch;
+window.simulateFork = simulateFork;
+window.setSimulationSpeed = setSimulationSpeed;
+window.resetCamera = resetCamera;
