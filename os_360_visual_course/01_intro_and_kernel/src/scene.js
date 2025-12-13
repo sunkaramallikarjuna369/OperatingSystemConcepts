@@ -35,6 +35,11 @@ let selectedProcess = null;
 // Info panel element
 let infoPanel;
 
+// Drag controls state
+var draggableObjects = [];
+var dragControls = null;
+var isDragging = false;
+
 /**
  * Initialize the Three.js scene
  */
@@ -87,6 +92,9 @@ function initScene(container) {
     window.addEventListener('resize', function() { onWindowResize(container); });
     renderer.domElement.addEventListener('click', onMouseClick);
     renderer.domElement.addEventListener('mousemove', onMouseMove);
+    
+    // Initialize drag controls for repositioning objects
+    initDragControls();
     
     // Start animation loop
     animate();
@@ -158,7 +166,7 @@ function createKernelCore() {
         roughness: 0.2,
     });
     kernelCore = new THREE.Mesh(kernelGeometry, kernelMaterial);
-    kernelCore.userData = { type: 'kernel', name: 'Kernel Core' };
+    kernelCore.userData = { type: 'kernel', name: 'Kernel Core', draggable: true };
     scene.add(kernelCore);
     
     // Outer glow effect
@@ -234,7 +242,7 @@ function createHardwareDevices() {
         });
         const deviceMesh = new THREE.Mesh(deviceGeometry, deviceMaterial);
         deviceMesh.position.set(x, -2.5, z);
-        deviceMesh.userData = { type: 'hardware', name: device.name };
+        deviceMesh.userData = { type: 'hardware', name: device.name, draggable: true };
         scene.add(deviceMesh);
         
         // Connection beam to kernel
@@ -274,7 +282,7 @@ function createUserProcesses() {
         const x = Math.cos(angle) * radius;
         const z = Math.sin(angle) * radius;
         processMesh.position.set(x, 0, z);
-        processMesh.userData = { type: 'process', name: name };
+        processMesh.userData = { type: 'process', name: name, draggable: true };
         
         scene.add(processMesh);
         
@@ -503,6 +511,9 @@ function onWindowResize(container) {
  * Handle mouse move for hover effects
  */
 function onMouseMove(event) {
+    // Skip hover effects while dragging
+    if (isDragging) return;
+    
     var rect = renderer.domElement.getBoundingClientRect();
     var mouse = new THREE.Vector2(
         ((event.clientX - rect.left) / rect.width) * 2 - 1,
@@ -649,6 +660,61 @@ function resetCamera() {
     camera.position.set(12, 8, 12);
     controls.target.set(0, 0, 0);
     controls.update();
+}
+
+/**
+ * Initialize drag controls for repositioning 3D objects
+ */
+function initDragControls() {
+    // Collect all draggable objects from the scene
+    draggableObjects = [];
+    scene.traverse(function(obj) {
+        if (obj.userData && obj.userData.draggable) {
+            draggableObjects.push(obj);
+        }
+    });
+    
+    if (draggableObjects.length === 0) return;
+    
+    // Create drag controls
+    dragControls = new THREE.DragControls(draggableObjects, camera, renderer.domElement);
+    
+    // When drag starts, disable orbit controls and hide tooltip
+    dragControls.addEventListener('dragstart', function(event) {
+        isDragging = true;
+        controls.enabled = false;
+        
+        // Hide tooltip during drag
+        var tooltip = window.hoverTooltip;
+        if (tooltip) {
+            tooltip.style.display = 'none';
+        }
+        
+        // Change cursor
+        renderer.domElement.style.cursor = 'grabbing';
+    });
+    
+    // When drag ends, re-enable orbit controls
+    dragControls.addEventListener('dragend', function(event) {
+        isDragging = false;
+        controls.enabled = true;
+        
+        // Reset cursor
+        renderer.domElement.style.cursor = 'grab';
+    });
+    
+    // Optional: highlight object on hover during drag mode
+    dragControls.addEventListener('hoveron', function(event) {
+        if (!isDragging) {
+            renderer.domElement.style.cursor = 'grab';
+        }
+    });
+    
+    dragControls.addEventListener('hoveroff', function(event) {
+        if (!isDragging) {
+            renderer.domElement.style.cursor = 'auto';
+        }
+    });
 }
 
 // ============================================

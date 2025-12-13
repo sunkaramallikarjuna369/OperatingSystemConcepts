@@ -31,6 +31,11 @@ let processes = [];
 let clock;
 let selectedProcess = null;
 let infoPanel;
+// Drag controls state
+var draggableObjects = [];
+var dragControls = null;
+var isDragging = false;
+
 let runningProcessIndex = 0;
 let simulationSpeed = 1;
 
@@ -76,6 +81,9 @@ function initScene(container) {
     window.addEventListener('resize', function() { onWindowResize(container); });
     renderer.domElement.addEventListener('click', onMouseClick);
     renderer.domElement.addEventListener('mousemove', onMouseMove);
+    
+    // Initialize drag controls for repositioning objects
+    initDragControls();
     
     animate();
 }
@@ -156,7 +164,7 @@ function createCPUTower() {
         cpuTower.add(ring);
     }
     
-    cpuTower.userData = { type: 'cpu', name: 'CPU' };
+    cpuTower.userData = { type: 'cpu', name: 'CPU', draggable: true };
     scene.add(cpuTower);
 }
 
@@ -271,7 +279,7 @@ function createProcessBuilding(id, name, height, threadCount, state, angle) {
         });
     }
     
-    building.userData = { type: 'process', id, name };
+    building.userData = { type: 'process', id, name, draggable: true };
     scene.add(building);
     
     // Connection beam to CPU (for running process)
@@ -516,6 +524,9 @@ function updateProcessState(process, newState) {
  * Handle mouse move for hover effects
  */
 function onMouseMove(event) {
+    // Skip hover effects while dragging
+    if (isDragging) return;
+
     var rect = renderer.domElement.getBoundingClientRect();
     var mouse = new THREE.Vector2(
         ((event.clientX - rect.left) / rect.width) * 2 - 1,
@@ -685,6 +696,62 @@ function resetCamera() {
     camera.position.set(18, 12, 18);
     controls.target.set(0, 0, 0);
     controls.update();
+}
+
+
+/**
+ * Initialize drag controls for repositioning 3D objects
+ */
+function initDragControls() {
+    // Collect all draggable objects from the scene
+    draggableObjects = [];
+    scene.traverse(function(obj) {
+        if (obj.userData && obj.userData.draggable) {
+            draggableObjects.push(obj);
+        }
+    });
+    
+    if (draggableObjects.length === 0) return;
+    
+    // Create drag controls
+    dragControls = new THREE.DragControls(draggableObjects, camera, renderer.domElement);
+    
+    // When drag starts, disable orbit controls and hide tooltip
+    dragControls.addEventListener('dragstart', function(event) {
+        isDragging = true;
+        controls.enabled = false;
+        
+        // Hide tooltip during drag
+        var tooltip = window.hoverTooltip;
+        if (tooltip) {
+            tooltip.style.display = 'none';
+        }
+        
+        // Change cursor
+        renderer.domElement.style.cursor = 'grabbing';
+    });
+    
+    // When drag ends, re-enable orbit controls
+    dragControls.addEventListener('dragend', function(event) {
+        isDragging = false;
+        controls.enabled = true;
+        
+        // Reset cursor
+        renderer.domElement.style.cursor = 'grab';
+    });
+    
+    // Optional: highlight object on hover during drag mode
+    dragControls.addEventListener('hoveron', function(event) {
+        if (!isDragging) {
+            renderer.domElement.style.cursor = 'grab';
+        }
+    });
+    
+    dragControls.addEventListener('hoveroff', function(event) {
+        if (!isDragging) {
+            renderer.domElement.style.cursor = 'auto';
+        }
+    });
 }
 
 // ============================================
@@ -1063,6 +1130,9 @@ function animateCamera(targetPos) {
             requestAnimationFrame(animate);
         }
     }
+    
+    // Initialize drag controls for repositioning objects
+    initDragControls();
     
     animate();
 }

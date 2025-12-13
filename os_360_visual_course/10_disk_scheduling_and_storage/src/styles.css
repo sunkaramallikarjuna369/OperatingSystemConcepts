@@ -17,6 +17,7 @@ body {
     padding: 20px 30px;
     background: linear-gradient(180deg, rgba(10, 10, 32, 0.95) 0%, transparent 100%);
     z-index: 100;
+    pointer-events: none;
 }
 
 .header h1 {
@@ -35,6 +36,7 @@ body {
     background: rgba(10, 10, 32, 0.9);
     border: 1px solid rgba(255, 136, 68, 0.3);
     border-radius: 12px; backdrop-filter: blur(10px); z-index: 100;
+    pointer-events: none;
 }
 
 .control-panel h3 {
@@ -86,6 +88,7 @@ body {
     background: rgba(10, 10, 32, 0.9);
     border: 1px solid rgba(255, 136, 68, 0.3);
     border-radius: 12px; backdrop-filter: blur(10px); z-index: 100;
+    pointer-events: none;
 }
 
 .legend h4 {
@@ -97,7 +100,8 @@ body {
 .legend-item:last-child { margin-bottom: 0; }
 .color-box { width: 16px; height: 16px; border-radius: 4px; }
 
-.concept-overlay { position: absolute; top: 100px; left: 20px; z-index: 100; }
+.concept-overlay { position: absolute; top: 100px; left: 20px; z-index: 100;
+    pointer-events: none; }
 
 .concept-card {
     width: 280px; padding: 20px;
@@ -114,4 +118,17 @@ body {
     .control-panel { width: 260px; padding: 15px; }
     .legend { display: none; }
     .concept-overlay { display: none; }
+}
+
+/* Re-enable pointer events for interactive elements */
+.control-panel .btn,
+.control-panel button,
+.control-panel select,
+.control-panel input {
+    pointer-events: auto;
+}
+
+.tour-panel .btn,
+.tour-panel button {
+    pointer-events: auto;
 }

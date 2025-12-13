@@ -33,6 +33,11 @@ let pages = new Map();
 let pageTable = [];
 let translationLine = null;
 let infoPanel;
+// Drag controls state
+var draggableObjects = [];
+var dragControls = null;
+var isDragging = false;
+
 
 /**
  * Initialize the Three.js scene
@@ -70,6 +75,9 @@ function initScene(container) {
     renderer.domElement.addEventListener('click', onMouseClick);
     renderer.domElement.addEventListener('mousemove', onMouseMove);
     
+    // Initialize drag controls for repositioning objects
+    initDragControls();
+    
     animate();
 }
 
@@ -94,7 +102,7 @@ function createMemoryWalls() {
         
         const mesh = new THREE.Mesh(geometry, material);
         mesh.position.set(col * 2 - 3, row * 2 - 3.5, 0);
-        mesh.userData = { type: 'frame', frameNumber: i };
+        mesh.userData = { type: 'frame', draggable: true, frameNumber: i };
         physicalWall.add(mesh);
         
         frames.push({
@@ -134,7 +142,7 @@ function createLogicalMemory(processId, xPos, color) {
         
         const mesh = new THREE.Mesh(geometry, material);
         mesh.position.set(col * 2 - 3, row * 2 - 1.5, 0);
-        mesh.userData = { type: 'page', processId, pageNumber: i };
+        mesh.userData = { type: 'page', draggable: true, processId, pageNumber: i };
         logicalWall.add(mesh);
         
         processPages.push({
@@ -481,6 +489,9 @@ function onWindowResize(container) {
  * Handle mouse move for hover effects
  */
 function onMouseMove(event) {
+    // Skip hover effects while dragging
+    if (isDragging) return;
+
     var rect = renderer.domElement.getBoundingClientRect();
     var mouse = new THREE.Vector2(
         ((event.clientX - rect.left) / rect.width) * 2 - 1,
@@ -574,6 +585,62 @@ function resetCamera() {
     camera.position.set(0, 5, 20);
     controls.target.set(0, 0, 0);
     controls.update();
+}
+
+
+/**
+ * Initialize drag controls for repositioning 3D objects
+ */
+function initDragControls() {
+    // Collect all draggable objects from the scene
+    draggableObjects = [];
+    scene.traverse(function(obj) {
+        if (obj.userData && obj.userData.draggable) {
+            draggableObjects.push(obj);
+        }
+    });
+    
+    if (draggableObjects.length === 0) return;
+    
+    // Create drag controls
+    dragControls = new THREE.DragControls(draggableObjects, camera, renderer.domElement);
+    
+    // When drag starts, disable orbit controls and hide tooltip
+    dragControls.addEventListener('dragstart', function(event) {
+        isDragging = true;
+        controls.enabled = false;
+        
+        // Hide tooltip during drag
+        var tooltip = window.hoverTooltip;
+        if (tooltip) {
+            tooltip.style.display = 'none';
+        }
+        
+        // Change cursor
+        renderer.domElement.style.cursor = 'grabbing';
+    });
+    
+    // When drag ends, re-enable orbit controls
+    dragControls.addEventListener('dragend', function(event) {
+        isDragging = false;
+        controls.enabled = true;
+        
+        // Reset cursor
+        renderer.domElement.style.cursor = 'grab';
+    });
+    
+    // Optional: highlight object on hover during drag mode
+    dragControls.addEventListener('hoveron', function(event) {
+        if (!isDragging) {
+            renderer.domElement.style.cursor = 'grab';
+        }
+    });
+    
+    dragControls.addEventListener('hoveroff', function(event) {
+        if (!isDragging) {
+            renderer.domElement.style.cursor = 'auto';
+        }
+    });
 }
 
 // ============================================
