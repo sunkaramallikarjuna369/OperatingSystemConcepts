@@ -651,7 +651,279 @@ function resetCamera() {
     controls.update();
 }
 
+// ============================================
+// GUIDED TOUR SYSTEM
+// ============================================
+
+// Tour steps - each step explains what's happening in simple terms
+var TOUR_STEPS = [
+    {
+        id: 'welcome',
+        title: 'Welcome to the Operating System!',
+        description: 'Think of your computer like a city. The Operating System (OS) is the city manager that keeps everything running smoothly. Let\'s explore how it works!',
+        status: 'This is your computer\'s control center. Everything you see represents a part of the operating system.',
+        cameraPosition: { x: 12, y: 8, z: 12 },
+        highlight: null
+    },
+    {
+        id: 'kernel',
+        title: 'The Kernel - The Boss',
+        description: 'See that big glowing cyan sphere in the center? That\'s the KERNEL. It\'s like the mayor of our computer city - it controls everything and talks to all the hardware.',
+        status: 'The kernel is the core of the OS. It has complete control over everything in the system.',
+        cameraPosition: { x: 5, y: 3, z: 5 },
+        highlight: 'kernel',
+        action: function() { highlightObject('kernel'); }
+    },
+    {
+        id: 'processes',
+        title: 'User Programs - The Citizens',
+        description: 'The small blue balls orbiting around are USER PROCESSES - these are your programs like web browsers, music players, and text editors. They\'re like citizens in our city.',
+        status: 'Each blue ball is a running program. They orbit the kernel because they need its help to do things.',
+        cameraPosition: { x: 10, y: 5, z: 10 },
+        highlight: 'process',
+        action: function() { highlightObject('process'); }
+    },
+    {
+        id: 'hardware',
+        title: 'Hardware - The City Infrastructure',
+        description: 'The colored boxes (orange CPU, green Memory, purple I/O) are HARDWARE devices. Only the kernel can talk to them directly - programs must ask the kernel for help.',
+        status: 'Hardware devices can only be accessed by the kernel. This keeps your computer safe and stable.',
+        cameraPosition: { x: 8, y: 2, z: 8 },
+        highlight: 'hardware',
+        action: function() { highlightObject('hardware'); }
+    },
+    {
+        id: 'protection',
+        title: 'Protection Rings - Security Zones',
+        description: 'See the colored rings on the floor? These are PROTECTION RINGS. The inner red ring (Ring 0) is where the kernel lives with full power. Programs live in the outer blue ring (Ring 3) with limited access.',
+        status: 'Protection rings prevent programs from crashing your computer. Programs can\'t access things they shouldn\'t.',
+        cameraPosition: { x: 12, y: 4, z: 0 },
+        highlight: 'protectionRing',
+        action: function() { highlightObject('protectionRing'); }
+    },
+    {
+        id: 'systemcall',
+        title: 'System Calls - Asking for Help',
+        description: 'When a program needs something (like reading a file), it sends a SYSTEM CALL to the kernel. Watch the beam of light from a program to the kernel - that\'s a system call in action!',
+        status: 'System calls are how programs ask the kernel for help. The kernel does the work and sends back the result.',
+        cameraPosition: { x: 10, y: 6, z: 10 },
+        highlight: null,
+        action: function() { 
+            if (userProcesses.length > 0) {
+                triggerSystemCall(userProcesses[0].mesh);
+            }
+        }
+    },
+    {
+        id: 'complete',
+        title: 'You Did It!',
+        description: 'Now you understand the basics! The KERNEL controls everything, PROGRAMS ask it for help through SYSTEM CALLS, and PROTECTION RINGS keep everything safe. Click on any object to learn more!',
+        status: 'Congratulations! You now understand how an operating system works. Explore freely!',
+        cameraPosition: { x: 12, y: 8, z: 12 },
+        highlight: null
+    }
+];
+
+var currentStepIndex = 0;
+var isAutoPlaying = false;
+var autoPlayInterval = null;
+
+/**
+ * Update the status bar text
+ */
+function setStatus(text) {
+    var statusText = document.getElementById('status-text');
+    if (statusText) {
+        statusText.textContent = text;
+    }
+}
+
+/**
+ * Update the tour panel with current step
+ */
+function updateTourPanel() {
+    var step = TOUR_STEPS[currentStepIndex];
+    
+    document.getElementById('step-number').textContent = 'Step ' + (currentStepIndex + 1);
+    document.getElementById('total-steps').textContent = TOUR_STEPS.length;
+    document.getElementById('tour-title').textContent = step.title;
+    document.getElementById('tour-description').textContent = step.description;
+    
+    // Update status bar
+    setStatus(step.status);
+    
+    // Update button states
+    var prevBtn = document.getElementById('btn-prev');
+    var nextBtn = document.getElementById('btn-next');
+    
+    prevBtn.disabled = currentStepIndex === 0;
+    
+    if (currentStepIndex === TOUR_STEPS.length - 1) {
+        nextBtn.textContent = 'Restart Tour';
+    } else if (currentStepIndex === 0) {
+        nextBtn.textContent = 'Start Tour';
+    } else {
+        nextBtn.textContent = 'Next';
+    }
+}
+
+/**
+ * Go to a specific step
+ */
+function goToStep(index) {
+    if (index < 0 || index >= TOUR_STEPS.length) return;
+    
+    currentStepIndex = index;
+    var step = TOUR_STEPS[currentStepIndex];
+    
+    // Update UI
+    updateTourPanel();
+    
+    // Move camera smoothly
+    if (step.cameraPosition) {
+        animateCamera(step.cameraPosition);
+    }
+    
+    // Reset all highlights first
+    resetHighlights();
+    
+    // Execute step action (highlight, animation, etc.)
+    if (step.action) {
+        setTimeout(step.action, 500);
+    }
+}
+
+/**
+ * Animate camera to position
+ */
+function animateCamera(targetPos) {
+    var startPos = {
+        x: camera.position.x,
+        y: camera.position.y,
+        z: camera.position.z
+    };
+    var duration = 1000;
+    var startTime = Date.now();
+    
+    function animate() {
+        var elapsed = Date.now() - startTime;
+        var progress = Math.min(elapsed / duration, 1);
+        
+        // Ease out cubic
+        var eased = 1 - Math.pow(1 - progress, 3);
+        
+        camera.position.x = startPos.x + (targetPos.x - startPos.x) * eased;
+        camera.position.y = startPos.y + (targetPos.y - startPos.y) * eased;
+        camera.position.z = startPos.z + (targetPos.z - startPos.z) * eased;
+        
+        controls.update();
+        
+        if (progress < 1) {
+            requestAnimationFrame(animate);
+        }
+    }
+    
+    animate();
+}
+
+/**
+ * Highlight objects of a specific type
+ */
+function highlightObject(type) {
+    scene.traverse(function(obj) {
+        if (obj.userData && obj.userData.type === type) {
+            if (obj.material && obj.material.emissiveIntensity !== undefined) {
+                obj.userData.wasHighlighted = true;
+                obj.material.emissiveIntensity = 1.0;
+            }
+        }
+    });
+}
+
+/**
+ * Reset all highlights
+ */
+function resetHighlights() {
+    scene.traverse(function(obj) {
+        if (obj.userData && obj.userData.wasHighlighted) {
+            if (obj.material && obj.material.emissiveIntensity !== undefined) {
+                obj.material.emissiveIntensity = obj.userData.originalEmissive || 0.3;
+            }
+            obj.userData.wasHighlighted = false;
+        }
+    });
+}
+
+/**
+ * Go to next step
+ */
+function nextStep() {
+    if (currentStepIndex >= TOUR_STEPS.length - 1) {
+        // Restart tour
+        goToStep(0);
+    } else {
+        goToStep(currentStepIndex + 1);
+    }
+}
+
+/**
+ * Go to previous step
+ */
+function previousStep() {
+    if (currentStepIndex > 0) {
+        goToStep(currentStepIndex - 1);
+    }
+}
+
+/**
+ * Toggle auto play
+ */
+function toggleAutoPlay() {
+    var autoBtn = document.getElementById('btn-auto');
+    
+    if (isAutoPlaying) {
+        // Stop auto play
+        isAutoPlaying = false;
+        if (autoPlayInterval) {
+            clearInterval(autoPlayInterval);
+            autoPlayInterval = null;
+        }
+        autoBtn.textContent = 'Auto Play';
+        autoBtn.classList.remove('btn-primary');
+        autoBtn.classList.add('btn-secondary');
+    } else {
+        // Start auto play
+        isAutoPlaying = true;
+        autoBtn.textContent = 'Stop';
+        autoBtn.classList.remove('btn-secondary');
+        autoBtn.classList.add('btn-primary');
+        
+        // Advance every 5 seconds
+        autoPlayInterval = setInterval(function() {
+            if (currentStepIndex >= TOUR_STEPS.length - 1) {
+                // Stop at the end
+                toggleAutoPlay();
+            } else {
+                nextStep();
+            }
+        }, 5000);
+        
+        // Start immediately if at beginning
+        if (currentStepIndex === 0) {
+            nextStep();
+        }
+    }
+}
+
+// Initialize tour panel on load
+setTimeout(function() {
+    updateTourPanel();
+}, 100);
+
 // Expose functions globally
 window.initScene = initScene;
 window.playSystemCallDemo = playSystemCallDemo;
 window.resetCamera = resetCamera;
+window.nextStep = nextStep;
+window.previousStep = previousStep;
+window.toggleAutoPlay = toggleAutoPlay;
