@@ -655,9 +655,199 @@ function resetCamera() {
 }
 
 // ============================================
-// GUIDED TOUR SYSTEM
+// GUIDED TOUR SYSTEM - ENHANCED FOR LAYMEN
 // ============================================
 
+// Store floating labels and arrows created during tour
+var tourLabels = [];
+var tourArrows = [];
+
+/**
+ * Create a floating label that appears directly on a 3D object
+ */
+function createFloatingLabel(text, position, color) {
+    color = color || '#00ffff';
+    var canvas = document.createElement('canvas');
+    var context = canvas.getContext('2d');
+    canvas.width = 512;
+    canvas.height = 160;
+    
+    context.fillStyle = 'rgba(0, 10, 20, 0.9)';
+    context.beginPath();
+    context.roundRect(10, 10, canvas.width - 20, canvas.height - 20, 15);
+    context.fill();
+    
+    context.strokeStyle = color;
+    context.lineWidth = 4;
+    context.beginPath();
+    context.roundRect(10, 10, canvas.width - 20, canvas.height - 20, 15);
+    context.stroke();
+    
+    context.fillStyle = '#ffffff';
+    context.font = 'bold 28px Arial';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    
+    var words = text.split(' ');
+    var lines = [];
+    var currentLine = '';
+    var maxWidth = canvas.width - 60;
+    
+    words.forEach(function(word) {
+        var testLine = currentLine + (currentLine ? ' ' : '') + word;
+        var metrics = context.measureText(testLine);
+        if (metrics.width > maxWidth && currentLine) {
+            lines.push(currentLine);
+            currentLine = word;
+        } else {
+            currentLine = testLine;
+        }
+    });
+    if (currentLine) lines.push(currentLine);
+    
+    var lineHeight = 35;
+    var startY = canvas.height / 2 - ((lines.length - 1) * lineHeight) / 2;
+    lines.forEach(function(line, i) {
+        context.fillText(line, canvas.width / 2, startY + i * lineHeight);
+    });
+    
+    var texture = new THREE.CanvasTexture(canvas);
+    var material = new THREE.SpriteMaterial({ 
+        map: texture, 
+        transparent: true,
+        depthTest: false
+    });
+    var sprite = new THREE.Sprite(material);
+    sprite.position.copy(position);
+    sprite.scale.set(8, 2.5, 1);
+    sprite.renderOrder = 999;
+    
+    scene.add(sprite);
+    tourLabels.push(sprite);
+    
+    sprite.material.opacity = 0;
+    var startTime = Date.now();
+    function fadeIn() {
+        var elapsed = Date.now() - startTime;
+        var progress = Math.min(elapsed / 300, 1);
+        sprite.material.opacity = progress;
+        if (progress < 1) requestAnimationFrame(fadeIn);
+    }
+    fadeIn();
+    
+    return sprite;
+}
+
+/**
+ * Create an animated arrow showing data flow
+ */
+function createAnimatedArrow(fromPos, toPos, color) {
+    color = color || 0x00ffff;
+    
+    var direction = new THREE.Vector3().subVectors(toPos, fromPos);
+    var length = direction.length();
+    direction.normalize();
+    
+    var arrowGeometry = new THREE.CylinderGeometry(0.08, 0.08, length * 0.8, 8);
+    var arrowMaterial = new THREE.MeshBasicMaterial({
+        color: color,
+        transparent: true,
+        opacity: 0.9
+    });
+    var arrow = new THREE.Mesh(arrowGeometry, arrowMaterial);
+    
+    var midpoint = new THREE.Vector3().addVectors(fromPos, toPos).multiplyScalar(0.5);
+    arrow.position.copy(midpoint);
+    arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
+    
+    var headGeometry = new THREE.ConeGeometry(0.2, 0.5, 8);
+    var headMaterial = new THREE.MeshBasicMaterial({
+        color: color,
+        transparent: true,
+        opacity: 0.9
+    });
+    var head = new THREE.Mesh(headGeometry, headMaterial);
+    head.position.copy(toPos).sub(direction.clone().multiplyScalar(0.25));
+    head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
+    
+    scene.add(arrow);
+    scene.add(head);
+    tourArrows.push(arrow);
+    tourArrows.push(head);
+    
+    var startTime = Date.now();
+    function pulse() {
+        if (!arrow.parent) return;
+        var elapsed = Date.now() - startTime;
+        var intensity = 0.5 + 0.5 * Math.sin(elapsed / 200);
+        arrow.material.opacity = 0.5 + intensity * 0.5;
+        head.material.opacity = 0.5 + intensity * 0.5;
+        requestAnimationFrame(pulse);
+    }
+    pulse();
+    
+    return { shaft: arrow, head: head };
+}
+
+/**
+ * Clear all tour labels and arrows
+ */
+function clearTourVisuals() {
+    tourLabels.forEach(function(label) {
+        scene.remove(label);
+        if (label.material.map) label.material.map.dispose();
+        label.material.dispose();
+    });
+    tourLabels = [];
+    
+    tourArrows.forEach(function(arrow) {
+        scene.remove(arrow);
+        arrow.geometry.dispose();
+        arrow.material.dispose();
+    });
+    tourArrows = [];
+}
+
+/**
+ * Dim all objects except the highlighted type
+ */
+function dimOtherObjects(highlightType) {
+    scene.traverse(function(obj) {
+        if (obj.material && obj.userData && obj.userData.type) {
+            if (obj.userData.originalOpacity === undefined) {
+                obj.userData.originalOpacity = obj.material.opacity !== undefined ? obj.material.opacity : 1;
+            }
+            
+            if (highlightType && obj.userData.type !== highlightType) {
+                obj.material.transparent = true;
+                obj.material.opacity = 0.2;
+            } else {
+                obj.material.opacity = obj.userData.originalOpacity;
+                if (obj.material.emissiveIntensity !== undefined) {
+                    obj.material.emissiveIntensity = 0.8;
+                }
+            }
+        }
+    });
+}
+
+/**
+ * Restore all objects to normal opacity
+ */
+function restoreAllObjects() {
+    scene.traverse(function(obj) {
+        if (obj.material && obj.userData) {
+            if (obj.userData.originalOpacity !== undefined) {
+                obj.material.opacity = obj.userData.originalOpacity;
+            }
+            if (obj.material.emissiveIntensity !== undefined && obj.userData.originalEmissive !== undefined) {
+                obj.material.emissiveIntensity = obj.userData.originalEmissive;
+            }
+        }
+    });
+}
+
+// Tour steps with floating labels and visual isolation
 var TOUR_STEPS = [
     {
         id: 'welcome',
@@ -665,7 +855,10 @@ var TOUR_STEPS = [
         description: 'Imagine a traffic jam where cars are stuck in a circle - each car waiting for the one in front to move, but nobody can! That\'s a DEADLOCK in computers.',
         status: 'This visualization shows how processes can get stuck waiting for each other forever.',
         cameraPosition: { x: 12, y: 8, z: 12 },
-        highlight: null
+        highlight: null,
+        action: function() {
+            createFloatingLabel('Welcome to Deadlock City!', new THREE.Vector3(0, 5, 0), '#00ffff');
+        }
     },
     {
         id: 'processes',
@@ -673,7 +866,11 @@ var TOUR_STEPS = [
         description: 'The BLUE spheres are PROCESSES - running programs that need resources to do their work. Think of them as workers who need tools.',
         status: 'Processes are programs that need resources (like files, memory, or devices) to run.',
         cameraPosition: { x: 8, y: 6, z: 8 },
-        highlight: 'process'
+        highlight: 'process',
+        action: function() {
+            dimOtherObjects('process');
+            createFloatingLabel('PROCESSES: Workers who need tools', new THREE.Vector3(0, 4, 0), '#4488ff');
+        }
     },
     {
         id: 'resources',
@@ -681,7 +878,11 @@ var TOUR_STEPS = [
         description: 'The ORANGE boxes are RESOURCES - things processes need, like files, printers, or memory. Each resource can only be used by ONE process at a time.',
         status: 'Resources are limited things that processes must share (files, printers, memory, etc.).',
         cameraPosition: { x: 10, y: 6, z: 10 },
-        highlight: 'resource'
+        highlight: 'resource',
+        action: function() {
+            dimOtherObjects('resource');
+            createFloatingLabel('RESOURCES: Tools that only ONE can use', new THREE.Vector3(0, 4, 0), '#ff8844');
+        }
     },
     {
         id: 'edges',
@@ -689,7 +890,11 @@ var TOUR_STEPS = [
         description: 'YELLOW lines = "I want this resource" (request). GREEN lines = "I have this resource" (assignment). When these form a CIRCLE, we have a deadlock!',
         status: 'Yellow = requesting, Green = holding. A cycle of these edges means deadlock!',
         cameraPosition: { x: 12, y: 8, z: 12 },
-        highlight: null
+        highlight: null,
+        action: function() {
+            restoreAllObjects();
+            createFloatingLabel('LINES: Yellow=Want, Green=Have', new THREE.Vector3(0, 5, 0), '#ffdd00');
+        }
     },
     {
         id: 'deadlock',
@@ -697,7 +902,11 @@ var TOUR_STEPS = [
         description: 'DEADLOCK happens when: Process A holds Resource 1 and wants Resource 2, while Process B holds Resource 2 and wants Resource 1. Neither can proceed!',
         status: 'Deadlock = circular waiting. Everyone is stuck waiting for someone else.',
         cameraPosition: { x: 12, y: 8, z: 12 },
-        highlight: null
+        highlight: null,
+        action: function() {
+            restoreAllObjects();
+            createFloatingLabel('DEADLOCK: A circle of waiting!', new THREE.Vector3(0, 5, 0), '#ff4444');
+        }
     },
     {
         id: 'detection',
@@ -705,7 +914,11 @@ var TOUR_STEPS = [
         description: 'Click "Detect Deadlock" to find cycles in the graph. If there\'s a cycle, the edges turn RED to show the deadlock. The system is stuck!',
         status: 'Detection finds cycles in the resource allocation graph. Red = deadlock found!',
         cameraPosition: { x: 12, y: 8, z: 12 },
-        highlight: null
+        highlight: null,
+        action: function() {
+            restoreAllObjects();
+            createFloatingLabel('Click DETECT to find the cycle!', new THREE.Vector3(0, 5, 0), '#ff4444');
+        }
     },
     {
         id: 'complete',
@@ -713,7 +926,11 @@ var TOUR_STEPS = [
         description: 'Now you understand deadlocks! Try the "Detect Deadlock" button to find cycles, or "Banker\'s Algorithm" to check if the system is safe. Click on nodes to learn more!',
         status: 'Congratulations! Try the buttons to see deadlock detection in action!',
         cameraPosition: { x: 12, y: 8, z: 12 },
-        highlight: null
+        highlight: null,
+        action: function() {
+            restoreAllObjects();
+            createFloatingLabel('Great job! Try the buttons!', new THREE.Vector3(0, 5, 0), '#00ff88');
+        }
     }
 ];
 
@@ -758,10 +975,21 @@ function goToStep(index) {
     currentStepIndex = index;
     var step = TOUR_STEPS[currentStepIndex];
     
+    // Clear previous step's floating labels and arrows
+    clearTourVisuals();
+    
+    // Restore all objects to normal opacity
+    restoreAllObjects();
+    
     updateTourPanel();
     
     if (step.cameraPosition) {
         animateCameraTour(step.cameraPosition);
+    }
+    
+    // Execute step action (floating labels, dimming, etc.)
+    if (step.action) {
+        setTimeout(step.action, 600);
     }
 }
 

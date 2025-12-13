@@ -652,10 +652,240 @@ function resetCamera() {
 }
 
 // ============================================
-// GUIDED TOUR SYSTEM
+// GUIDED TOUR SYSTEM - ENHANCED FOR LAYMEN
 // ============================================
 
+// Store floating labels created during tour
+var tourLabels = [];
+var tourArrows = [];
+
+/**
+ * Create a floating label that appears directly on a 3D object
+ * This helps users see exactly what we're talking about
+ */
+function createFloatingLabel(text, position, color) {
+    color = color || '#00ffff';
+    var canvas = document.createElement('canvas');
+    var context = canvas.getContext('2d');
+    canvas.width = 512;
+    canvas.height = 160;
+    
+    // Semi-transparent dark background
+    context.fillStyle = 'rgba(0, 10, 20, 0.9)';
+    context.beginPath();
+    context.roundRect(10, 10, canvas.width - 20, canvas.height - 20, 15);
+    context.fill();
+    
+    // Glowing border
+    context.strokeStyle = color;
+    context.lineWidth = 4;
+    context.beginPath();
+    context.roundRect(10, 10, canvas.width - 20, canvas.height - 20, 15);
+    context.stroke();
+    
+    // Text
+    context.fillStyle = '#ffffff';
+    context.font = 'bold 28px Arial';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    
+    // Word wrap for long text
+    var words = text.split(' ');
+    var lines = [];
+    var currentLine = '';
+    var maxWidth = canvas.width - 60;
+    
+    words.forEach(function(word) {
+        var testLine = currentLine + (currentLine ? ' ' : '') + word;
+        var metrics = context.measureText(testLine);
+        if (metrics.width > maxWidth && currentLine) {
+            lines.push(currentLine);
+            currentLine = word;
+        } else {
+            currentLine = testLine;
+        }
+    });
+    if (currentLine) lines.push(currentLine);
+    
+    // Draw lines
+    var lineHeight = 35;
+    var startY = canvas.height / 2 - ((lines.length - 1) * lineHeight) / 2;
+    lines.forEach(function(line, i) {
+        context.fillText(line, canvas.width / 2, startY + i * lineHeight);
+    });
+    
+    var texture = new THREE.CanvasTexture(canvas);
+    var material = new THREE.SpriteMaterial({ 
+        map: texture, 
+        transparent: true,
+        depthTest: false
+    });
+    var sprite = new THREE.Sprite(material);
+    sprite.position.copy(position);
+    sprite.scale.set(8, 2.5, 1);
+    sprite.renderOrder = 999;
+    
+    scene.add(sprite);
+    tourLabels.push(sprite);
+    
+    // Animate label appearing
+    sprite.material.opacity = 0;
+    var startTime = Date.now();
+    function fadeIn() {
+        var elapsed = Date.now() - startTime;
+        var progress = Math.min(elapsed / 300, 1);
+        sprite.material.opacity = progress;
+        if (progress < 1) requestAnimationFrame(fadeIn);
+    }
+    fadeIn();
+    
+    return sprite;
+}
+
+/**
+ * Create an animated arrow showing data flow between two points
+ */
+function createAnimatedArrow(fromPos, toPos, color) {
+    color = color || 0x00ffff;
+    
+    // Create arrow line
+    var direction = new THREE.Vector3().subVectors(toPos, fromPos);
+    var length = direction.length();
+    direction.normalize();
+    
+    // Arrow shaft
+    var arrowGeometry = new THREE.CylinderGeometry(0.08, 0.08, length * 0.8, 8);
+    var arrowMaterial = new THREE.MeshBasicMaterial({
+        color: color,
+        transparent: true,
+        opacity: 0.9
+    });
+    var arrow = new THREE.Mesh(arrowGeometry, arrowMaterial);
+    
+    // Position at midpoint
+    var midpoint = new THREE.Vector3().addVectors(fromPos, toPos).multiplyScalar(0.5);
+    arrow.position.copy(midpoint);
+    
+    // Rotate to point from source to target
+    arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
+    
+    // Arrow head (cone)
+    var headGeometry = new THREE.ConeGeometry(0.2, 0.5, 8);
+    var headMaterial = new THREE.MeshBasicMaterial({
+        color: color,
+        transparent: true,
+        opacity: 0.9
+    });
+    var head = new THREE.Mesh(headGeometry, headMaterial);
+    head.position.copy(toPos).sub(direction.clone().multiplyScalar(0.25));
+    head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
+    
+    scene.add(arrow);
+    scene.add(head);
+    tourArrows.push(arrow);
+    tourArrows.push(head);
+    
+    // Animate pulsing
+    var startTime = Date.now();
+    function pulse() {
+        if (!arrow.parent) return; // Stop if removed
+        var elapsed = Date.now() - startTime;
+        var intensity = 0.5 + 0.5 * Math.sin(elapsed / 200);
+        arrow.material.opacity = 0.5 + intensity * 0.5;
+        head.material.opacity = 0.5 + intensity * 0.5;
+        requestAnimationFrame(pulse);
+    }
+    pulse();
+    
+    return { shaft: arrow, head: head };
+}
+
+/**
+ * Clear all tour labels and arrows
+ */
+function clearTourVisuals() {
+    tourLabels.forEach(function(label) {
+        scene.remove(label);
+        if (label.material.map) label.material.map.dispose();
+        label.material.dispose();
+    });
+    tourLabels = [];
+    
+    tourArrows.forEach(function(arrow) {
+        scene.remove(arrow);
+        arrow.geometry.dispose();
+        arrow.material.dispose();
+    });
+    tourArrows = [];
+}
+
+/**
+ * Hide the static labels during tour to avoid visual clutter
+ */
+function hideStaticLabels() {
+    labels.forEach(function(labelObj) {
+        if (labelObj.sprite) {
+            labelObj.sprite.visible = false;
+        }
+    });
+}
+
+/**
+ * Show the static labels after tour ends
+ */
+function showStaticLabels() {
+    labels.forEach(function(labelObj) {
+        if (labelObj.sprite) {
+            labelObj.sprite.visible = true;
+        }
+    });
+}
+
+/**
+ * Dim all objects except the highlighted type
+ * This helps users focus on what we're explaining
+ */
+function dimOtherObjects(highlightType) {
+    scene.traverse(function(obj) {
+        if (obj.material && obj.userData && obj.userData.type) {
+            // Store original opacity if not stored
+            if (obj.userData.originalOpacity === undefined) {
+                obj.userData.originalOpacity = obj.material.opacity !== undefined ? obj.material.opacity : 1;
+            }
+            
+            if (highlightType && obj.userData.type !== highlightType) {
+                // Dim this object
+                obj.material.transparent = true;
+                obj.material.opacity = 0.2;
+            } else {
+                // Restore or highlight this object
+                obj.material.opacity = obj.userData.originalOpacity;
+                if (obj.material.emissiveIntensity !== undefined) {
+                    obj.material.emissiveIntensity = 0.8;
+                }
+            }
+        }
+    });
+}
+
+/**
+ * Restore all objects to normal opacity
+ */
+function restoreAllObjects() {
+    scene.traverse(function(obj) {
+        if (obj.material && obj.userData) {
+            if (obj.userData.originalOpacity !== undefined) {
+                obj.material.opacity = obj.userData.originalOpacity;
+            }
+            if (obj.material.emissiveIntensity !== undefined && obj.userData.originalEmissive !== undefined) {
+                obj.material.emissiveIntensity = obj.userData.originalEmissive;
+            }
+        }
+    });
+}
+
 // Tour steps - each step explains what's happening in simple terms
+// NOW WITH FLOATING LABELS AND VISUAL ISOLATION FOR LAYMEN
 var TOUR_STEPS = [
     {
         id: 'welcome',
@@ -663,7 +893,11 @@ var TOUR_STEPS = [
         description: 'Think of your computer like a city. The Operating System (OS) is the city manager that keeps everything running smoothly. Let\'s explore how it works!',
         status: 'This is your computer\'s control center. Everything you see represents a part of the operating system.',
         cameraPosition: { x: 12, y: 8, z: 12 },
-        highlight: null
+        highlight: null,
+        action: function() {
+            // Show welcome label in the center
+            createFloatingLabel('Welcome! This is your computer\'s brain.', new THREE.Vector3(0, 4, 0), '#00ffff');
+        }
     },
     {
         id: 'kernel',
@@ -672,7 +906,13 @@ var TOUR_STEPS = [
         status: 'The kernel is the core of the OS. It has complete control over everything in the system.',
         cameraPosition: { x: 5, y: 3, z: 5 },
         highlight: 'kernel',
-        action: function() { highlightObject('kernel'); }
+        action: function() { 
+            // Dim everything except the kernel
+            dimOtherObjects('kernel');
+            highlightObject('kernel');
+            // Add floating label directly on the kernel
+            createFloatingLabel('KERNEL: The Boss of the Computer', new THREE.Vector3(0, 3, 0), '#00ffff');
+        }
     },
     {
         id: 'processes',
@@ -681,7 +921,13 @@ var TOUR_STEPS = [
         status: 'Each blue ball is a running program. They orbit the kernel because they need its help to do things.',
         cameraPosition: { x: 10, y: 5, z: 10 },
         highlight: 'process',
-        action: function() { highlightObject('process'); }
+        action: function() { 
+            // Dim everything except processes
+            dimOtherObjects('process');
+            highlightObject('process');
+            // Add floating label near the processes
+            createFloatingLabel('PROGRAMS: Your apps like Chrome, Spotify', new THREE.Vector3(7, 2, 0), '#4488ff');
+        }
     },
     {
         id: 'hardware',
@@ -690,7 +936,13 @@ var TOUR_STEPS = [
         status: 'Hardware devices can only be accessed by the kernel. This keeps your computer safe and stable.',
         cameraPosition: { x: 8, y: 2, z: 8 },
         highlight: 'hardware',
-        action: function() { highlightObject('hardware'); }
+        action: function() { 
+            // Dim everything except hardware
+            dimOtherObjects('hardware');
+            highlightObject('hardware');
+            // Add floating labels for each hardware device
+            createFloatingLabel('HARDWARE: CPU, Memory, Disk', new THREE.Vector3(4, 0, 0), '#ff8800');
+        }
     },
     {
         id: 'protection',
@@ -699,18 +951,35 @@ var TOUR_STEPS = [
         status: 'Protection rings prevent programs from crashing your computer. Programs can\'t access things they shouldn\'t.',
         cameraPosition: { x: 12, y: 4, z: 0 },
         highlight: 'protectionRing',
-        action: function() { highlightObject('protectionRing'); }
+        action: function() { 
+            // Dim everything except protection rings
+            dimOtherObjects('protectionRing');
+            highlightObject('protectionRing');
+            // Add floating label explaining rings
+            createFloatingLabel('SECURITY ZONES: Inner = More Power', new THREE.Vector3(0, 0, 6), '#ffaa00');
+        }
     },
     {
         id: 'systemcall',
         title: 'System Calls - Asking for Help',
-        description: 'When a program needs something (like reading a file), it sends a SYSTEM CALL to the kernel. Watch the beam of light from a program to the kernel - that\'s a system call in action!',
+        description: 'When a program needs something (like reading a file), it sends a SYSTEM CALL to the kernel. Watch the arrow from a program to the kernel - that\'s a system call in action!',
         status: 'System calls are how programs ask the kernel for help. The kernel does the work and sends back the result.',
         cameraPosition: { x: 10, y: 6, z: 10 },
         highlight: null,
         action: function() { 
+            // Restore all objects so we can see the system call
+            restoreAllObjects();
+            
+            // Create animated arrow from first process to kernel
             if (userProcesses.length > 0) {
-                triggerSystemCall(userProcesses[0].mesh);
+                var processPos = userProcesses[0].mesh.position.clone();
+                var kernelPos = new THREE.Vector3(0, 0, 0);
+                createAnimatedArrow(processPos, kernelPos, 0x00ffff);
+                
+                // Add label explaining the arrow
+                var midpoint = new THREE.Vector3().addVectors(processPos, kernelPos).multiplyScalar(0.5);
+                midpoint.y += 2;
+                createFloatingLabel('SYSTEM CALL: Program asks kernel for help!', midpoint, '#00ffff');
             }
         }
     },
@@ -720,7 +989,12 @@ var TOUR_STEPS = [
         description: 'Now you understand the basics! The KERNEL controls everything, PROGRAMS ask it for help through SYSTEM CALLS, and PROTECTION RINGS keep everything safe. Click on any object to learn more!',
         status: 'Congratulations! You now understand how an operating system works. Explore freely!',
         cameraPosition: { x: 12, y: 8, z: 12 },
-        highlight: null
+        highlight: null,
+        action: function() {
+            // Restore everything and show congratulations
+            restoreAllObjects();
+            createFloatingLabel('Great job! Now explore on your own!', new THREE.Vector3(0, 4, 0), '#00ff88');
+        }
     }
 ];
 
@@ -776,6 +1050,20 @@ function goToStep(index) {
     currentStepIndex = index;
     var step = TOUR_STEPS[currentStepIndex];
     
+    // IMPORTANT: Clear previous step's floating labels and arrows
+    clearTourVisuals();
+    
+    // Hide static labels during tour to avoid visual clutter
+    // Only show them on the final step when user can explore freely
+    if (index < TOUR_STEPS.length - 1) {
+        hideStaticLabels();
+    } else {
+        showStaticLabels();
+    }
+    
+    // Restore all objects to normal opacity before applying new highlights
+    restoreAllObjects();
+    
     // Update UI
     updateTourPanel();
     
@@ -788,8 +1076,9 @@ function goToStep(index) {
     resetHighlights();
     
     // Execute step action (highlight, animation, etc.)
+    // Delay slightly to let camera start moving first
     if (step.action) {
-        setTimeout(step.action, 500);
+        setTimeout(step.action, 600);
     }
 }
 
