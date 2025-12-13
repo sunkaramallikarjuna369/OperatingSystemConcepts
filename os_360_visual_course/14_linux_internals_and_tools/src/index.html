@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OS 360° - Linux Internals and Tools</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="app">
+        <header class="header">
+            <h1>Linux Internals and Tools</h1>
+            <p class="subtitle">360° Kernel Observatory</p>
+        </header>
+
+        <div id="scene-container"></div>
+
+        <div class="control-panel">
+            <h3>Linux Tools</h3>
+            <div class="control-group">
+                <p class="hint">Click on any tool terminal to see its details and example output. Orbit around to explore different tool categories.</p>
+            </div>
+            <div class="tool-categories">
+                <h4>Categories</h4>
+                <div class="category-item">
+                    <span class="dot" style="background: #00ff88;"></span>
+                    <span>Process (ps, top, htop)</span>
+                </div>
+                <div class="category-item">
+                    <span class="dot" style="background: #00ffff;"></span>
+                    <span>Memory (free, vmstat)</span>
+                </div>
+                <div class="category-item">
+                    <span class="dot" style="background: #ffdd00;"></span>
+                    <span>I/O (iostat, lsof)</span>
+                </div>
+                <div class="category-item">
+                    <span class="dot" style="background: #aa44ff;"></span>
+                    <span>Network (netstat, ss)</span>
+                </div>
+                <div class="category-item">
+                    <span class="dot" style="background: #ff4444;"></span>
+                    <span>Debug (strace, gdb)</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="legend">
+            <h4>Kernel Subsystems</h4>
+            <div class="legend-item">
+                <span class="color-box" style="background: #ff8844;"></span>
+                <span>Kernel Core</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #00ff88;"></span>
+                <span>Process Scheduler</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #00ffff;"></span>
+                <span>Memory Manager</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #ffdd00;"></span>
+                <span>I/O Subsystem</span>
+            </div>
+        </div>
+
+        <div class="concept-overlay">
+            <div class="concept-card">
+                <h4>Linux Tools</h4>
+                <p>Command-line tools provide windows into kernel activity. Each tool monitors a specific subsystem, helping you understand and debug system behavior.</p>
+            </div>
+        </div>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/examples/jsm/controls/OrbitControls": "https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js"
+        }
+    }
+    </script>
+    <script type="module">
+        import { initScene, resetCamera } from './scene.js';
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const container = document.getElementById('scene-container');
+            initScene(container);
+        });
+    </script>
+</body>
+</html>

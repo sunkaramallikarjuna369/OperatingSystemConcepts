@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OS 360° - Disk Scheduling</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="app">
+        <header class="header">
+            <h1>Disk Scheduling and Storage</h1>
+            <p class="subtitle">360° Disk Platter Visualization</p>
+        </header>
+
+        <div id="scene-container"></div>
+
+        <div class="control-panel">
+            <h3>Scheduling Controls</h3>
+            <div class="control-group">
+                <label>Algorithm:</label>
+                <select id="algorithm-select">
+                    <option value="FCFS">FCFS (First-Come-First-Served)</option>
+                    <option value="SSTF">SSTF (Shortest Seek Time First)</option>
+                    <option value="SCAN">SCAN (Elevator)</option>
+                    <option value="CSCAN">C-SCAN (Circular SCAN)</option>
+                    <option value="LOOK">LOOK</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label>Request Queue (0-200):</label>
+                <input type="text" id="queue-input" value="98,183,37,122,14,124,65,67">
+            </div>
+            <div class="control-group button-group">
+                <button id="btn-step" class="btn btn-primary">
+                    <span class="icon">→</span> Step
+                </button>
+                <button id="btn-run" class="btn btn-secondary">
+                    <span class="icon">▶</span> Run
+                </button>
+            </div>
+            <div class="control-group">
+                <button id="btn-reset" class="btn btn-secondary">
+                    <span class="icon">↺</span> Reset
+                </button>
+            </div>
+        </div>
+
+        <div class="legend">
+            <h4>Legend</h4>
+            <div class="legend-item">
+                <span class="color-box" style="background: #ffdd00;"></span>
+                <span>Pending Request</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #00ff88;"></span>
+                <span>Serviced</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #00ffff;"></span>
+                <span>Head Position</span>
+            </div>
+        </div>
+
+        <div class="concept-overlay">
+            <div class="concept-card">
+                <h4>Disk Scheduling</h4>
+                <p>Disk scheduling algorithms determine the order to service I/O requests, minimizing head movement to improve performance.</p>
+            </div>
+        </div>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/examples/jsm/controls/OrbitControls": "https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js"
+        }
+    }
+    </script>
+    <script type="module">
+        import { initScene, step, autoRun, stopRun, reset, setAlgorithm, setRequestQueue } from './scene.js';
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const container = document.getElementById('scene-container');
+            initScene(container);
+
+            document.getElementById('btn-step').addEventListener('click', step);
+            document.getElementById('btn-run').addEventListener('click', autoRun);
+            document.getElementById('btn-reset').addEventListener('click', reset);
+
+            document.getElementById('algorithm-select').addEventListener('change', (e) => {
+                setAlgorithm(e.target.value);
+            });
+
+            document.getElementById('queue-input').addEventListener('change', (e) => {
+                setRequestQueue(e.target.value);
+            });
+        });
+    </script>
+</body>
+</html>

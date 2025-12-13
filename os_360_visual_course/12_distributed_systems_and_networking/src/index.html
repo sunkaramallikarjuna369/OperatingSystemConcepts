@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OS 360° - Distributed Systems</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="app">
+        <header class="header">
+            <h1>Distributed Systems and Networking</h1>
+            <p class="subtitle">360° Network Visualization</p>
+        </header>
+
+        <div id="scene-container"></div>
+
+        <div class="control-panel">
+            <h3>Network Controls</h3>
+            <div class="control-group">
+                <label>Send Message:</label>
+                <div class="button-group">
+                    <button class="btn btn-secondary btn-small" onclick="send('client-1', 'server-2')">
+                        Client A → Server 2
+                    </button>
+                </div>
+                <div class="button-group" style="margin-top: 8px;">
+                    <button class="btn btn-secondary btn-small" onclick="send('server-1', 'server-2')">
+                        Server 1 → Server 2
+                    </button>
+                </div>
+            </div>
+            <div class="control-group">
+                <label>Node Actions:</label>
+                <div class="button-group">
+                    <button class="btn btn-danger btn-small" onclick="fail('server-1')">
+                        Fail Leader
+                    </button>
+                    <button class="btn btn-success btn-small" onclick="recover('server-1')">
+                        Recover
+                    </button>
+                </div>
+            </div>
+            <div class="control-group">
+                <button class="btn btn-primary" onclick="elect()">
+                    <span class="icon">👑</span> Trigger Election
+                </button>
+            </div>
+        </div>
+
+        <div class="legend">
+            <h4>Node Types</h4>
+            <div class="legend-item">
+                <span class="color-box" style="background: #ffdd00;"></span>
+                <span>Leader</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #4488ff;"></span>
+                <span>Server</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #00ff88;"></span>
+                <span>Client</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #ff4444;"></span>
+                <span>Failed</span>
+            </div>
+        </div>
+
+        <div class="concept-overlay">
+            <div class="concept-card">
+                <h4>Distributed Systems</h4>
+                <p>Multiple machines work together over a network. They must handle failures and coordinate using message passing.</p>
+            </div>
+        </div>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/examples/jsm/controls/OrbitControls": "https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js"
+        }
+    }
+    </script>
+    <script type="module">
+        import { initScene, sendMessage, failNode, recoverNode, electLeader } from './scene.js';
+
+        window.send = sendMessage;
+        window.fail = failNode;
+        window.recover = recoverNode;
+        window.elect = electLeader;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const container = document.getElementById('scene-container');
+            initScene(container);
+        });
+    </script>
+</body>
+</html>

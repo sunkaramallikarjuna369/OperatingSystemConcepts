@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OS 360° - File Systems</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="app">
+        <header class="header">
+            <h1>File Systems</h1>
+            <p class="subtitle">360° Directory Tree Visualization</p>
+        </header>
+
+        <div id="scene-container"></div>
+
+        <div class="control-panel">
+            <h3>File System Explorer</h3>
+            <div class="control-group">
+                <label>Current Path:</label>
+                <div id="current-path" class="path-display">/</div>
+            </div>
+            <div class="control-group">
+                <button id="btn-reset-view" class="btn btn-primary">
+                    <span class="icon">🏠</span> Reset View
+                </button>
+            </div>
+            <div class="control-group">
+                <p class="hint">Click on files or directories to see their inode information and disk block allocation.</p>
+            </div>
+        </div>
+
+        <div class="legend">
+            <h4>File Types</h4>
+            <div class="legend-item">
+                <span class="color-box" style="background: #ffdd00;"></span>
+                <span>Root Directory</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #4488ff;"></span>
+                <span>Directory</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #00ff88;"></span>
+                <span>Regular File</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #aa44ff;"></span>
+                <span>Symbolic Link</span>
+            </div>
+        </div>
+
+        <div class="concept-overlay">
+            <div class="concept-card">
+                <h4>File Systems</h4>
+                <p>A file system organizes data on disk into files and directories. Each file has an inode that stores its metadata and pointers to disk blocks.</p>
+            </div>
+        </div>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/examples/jsm/controls/OrbitControls": "https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js"
+        }
+    }
+    </script>
+    <script type="module">
+        import { initScene, resetCamera } from './scene.js';
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const container = document.getElementById('scene-container');
+            initScene(container);
+
+            document.getElementById('btn-reset-view').addEventListener('click', resetCamera);
+        });
+    </script>
+</body>
+</html>

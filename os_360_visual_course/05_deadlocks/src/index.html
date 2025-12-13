@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OS 360° - Deadlocks</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="app">
+        <header class="header">
+            <h1>Deadlocks</h1>
+            <p class="subtitle">360° Resource Allocation Graph</p>
+        </header>
+
+        <div id="scene-container"></div>
+
+        <div class="control-panel">
+            <h3>Deadlock Controls</h3>
+            <div class="control-group">
+                <button id="btn-detect" class="btn btn-danger">
+                    <span class="icon">🔍</span> Detect Deadlock
+                </button>
+            </div>
+            <div class="control-group">
+                <button id="btn-bankers" class="btn btn-primary">
+                    <span class="icon">🏦</span> Run Banker's Algorithm
+                </button>
+            </div>
+            <div class="control-group">
+                <button id="btn-reset" class="btn btn-secondary">
+                    <span class="icon">↺</span> Reset
+                </button>
+            </div>
+            <div class="control-group">
+                <p class="hint">Click on nodes to see their details. The graph auto-rotates to show 3D structure.</p>
+            </div>
+        </div>
+
+        <div class="legend">
+            <h4>Legend</h4>
+            <div class="legend-item">
+                <span class="color-box" style="background: #4488ff;"></span>
+                <span>Process</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #ff8844;"></span>
+                <span>Resource</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #ffdd00;"></span>
+                <span>Request Edge</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #00ff88;"></span>
+                <span>Assignment Edge</span>
+            </div>
+        </div>
+
+        <div class="concept-overlay">
+            <div class="concept-card">
+                <h4>Deadlock</h4>
+                <p>Deadlock occurs when processes wait forever in a circular chain, each holding resources the others need.</p>
+            </div>
+        </div>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/examples/jsm/controls/OrbitControls": "https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js"
+        }
+    }
+    </script>
+    <script type="module">
+        import { initScene, detectDeadlock, runBankersAlgorithm, resetVisualization, resetCamera } from './scene.js';
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const container = document.getElementById('scene-container');
+            initScene(container);
+
+            document.getElementById('btn-detect').addEventListener('click', detectDeadlock);
+            document.getElementById('btn-bankers').addEventListener('click', runBankersAlgorithm);
+            document.getElementById('btn-reset').addEventListener('click', resetVisualization);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OS 360° - Security and Protection</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="app">
+        <header class="header">
+            <h1>Security and Protection</h1>
+            <p class="subtitle">360° Protection Rings Visualization</p>
+        </header>
+
+        <div id="scene-container"></div>
+
+        <div class="control-panel">
+            <h3>Access Control</h3>
+            <div class="control-group">
+                <label>Simulate Access Attempt:</label>
+                <div class="button-group">
+                    <button class="btn btn-secondary btn-small" onclick="tryAccess('user_alice', 'user_file')">
+                        Alice → File
+                    </button>
+                    <button class="btn btn-secondary btn-small" onclick="tryAccess('user_bob', 'device_driver')">
+                        Bob → Driver
+                    </button>
+                </div>
+                <div class="button-group" style="margin-top: 8px;">
+                    <button class="btn btn-secondary btn-small" onclick="tryAccess('app_process', 'kernel_mem')">
+                        App → Kernel
+                    </button>
+                    <button class="btn btn-secondary btn-small" onclick="tryAccess('sys_service', 'device_driver')">
+                        Service → Driver
+                    </button>
+                </div>
+            </div>
+            <div class="control-group">
+                <p class="hint">Click on entities to see their permissions. Try different access attempts to see how protection rings work.</p>
+            </div>
+        </div>
+
+        <div class="legend">
+            <h4>Protection Rings</h4>
+            <div class="legend-item">
+                <span class="color-box" style="background: #ff4444;"></span>
+                <span>Ring 0 (Kernel)</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #ff8844;"></span>
+                <span>Ring 1 (System)</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #4488ff;"></span>
+                <span>Ring 2 (User)</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #00ff00;"></span>
+                <span>Access Granted</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #ff0000;"></span>
+                <span>Access Denied</span>
+            </div>
+        </div>
+
+        <div class="concept-overlay">
+            <div class="concept-card">
+                <h4>Protection Rings</h4>
+                <p>Protection rings control access to system resources. Inner rings have higher privileges. Outer rings cannot directly access inner ring resources.</p>
+            </div>
+        </div>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/examples/jsm/controls/OrbitControls": "https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js"
+        }
+    }
+    </script>
+    <script type="module">
+        import { initScene, simulateAccess, resetCamera } from './scene.js';
+
+        window.tryAccess = simulateAccess;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const container = document.getElementById('scene-container');
+            initScene(container);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OS 360° - I/O and Device Management</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="app">
+        <header class="header">
+            <h1>I/O and Device Management</h1>
+            <p class="subtitle">360° Device Control Center</p>
+        </header>
+
+        <div id="scene-container"></div>
+
+        <div class="control-panel">
+            <h3>I/O Controls</h3>
+            <div class="control-group">
+                <label>Trigger Interrupt:</label>
+                <div class="button-group">
+                    <button class="btn btn-secondary btn-small" onclick="triggerInt(0)">Disk</button>
+                    <button class="btn btn-secondary btn-small" onclick="triggerInt(1)">Keyboard</button>
+                </div>
+                <div class="button-group" style="margin-top: 8px;">
+                    <button class="btn btn-secondary btn-small" onclick="triggerInt(2)">Network</button>
+                    <button class="btn btn-secondary btn-small" onclick="triggerInt(3)">Display</button>
+                </div>
+            </div>
+            <div class="control-group">
+                <button id="btn-dma" class="btn btn-primary">
+                    <span class="icon">⚡</span> DMA Transfer
+                </button>
+            </div>
+            <div class="control-group">
+                <p class="hint">Click on devices to trigger interrupts. Watch the signal travel to the CPU.</p>
+            </div>
+        </div>
+
+        <div class="legend">
+            <h4>Components</h4>
+            <div class="legend-item">
+                <span class="color-box" style="background: #00ffff;"></span>
+                <span>CPU</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #00ff88;"></span>
+                <span>Memory</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #ff4444;"></span>
+                <span>Interrupt Signal</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #ffaa00;"></span>
+                <span>DMA Transfer</span>
+            </div>
+        </div>
+
+        <div class="concept-overlay">
+            <div class="concept-card">
+                <h4>Interrupts</h4>
+                <p>Devices use interrupts to signal the CPU when they need attention, instead of the CPU constantly checking (polling).</p>
+            </div>
+        </div>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/examples/jsm/controls/OrbitControls": "https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js"
+        }
+    }
+    </script>
+    <script type="module">
+        import { initScene, triggerInterrupt, demonstrateDMA, resetCamera } from './scene.js';
+
+        window.triggerInt = triggerInterrupt;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const container = document.getElementById('scene-container');
+            initScene(container);
+
+            document.getElementById('btn-dma').addEventListener('click', demonstrateDMA);
+        });
+    </script>
+</body>
+</html>

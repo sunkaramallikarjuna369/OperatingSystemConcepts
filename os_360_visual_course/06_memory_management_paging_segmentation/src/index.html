@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OS 360° - Memory Management: Paging & Segmentation</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="app">
+        <header class="header">
+            <h1>Memory Management</h1>
+            <p class="subtitle">360° Paging and Segmentation Visualization</p>
+        </header>
+
+        <div id="scene-container"></div>
+
+        <div class="control-panel">
+            <h3>Address Translation</h3>
+            <div class="control-group">
+                <label>Logical Address:</label>
+                <input type="number" id="address-input" placeholder="e.g., 8192" min="0">
+            </div>
+            <div class="control-group">
+                <button id="btn-translate" class="btn btn-primary">
+                    <span class="icon">→</span> Translate Address
+                </button>
+            </div>
+            <div class="control-group">
+                <label>Quick Access:</label>
+                <div class="button-group">
+                    <button class="btn btn-secondary btn-small" onclick="translateQuick(0)">Page 0</button>
+                    <button class="btn btn-secondary btn-small" onclick="translateQuick(4096)">Page 1</button>
+                    <button class="btn btn-secondary btn-small" onclick="translateQuick(8192)">Page 2</button>
+                </div>
+            </div>
+            <div class="control-group">
+                <p class="hint">Click on pages or frames to see their details. Page size is 4096 bytes.</p>
+            </div>
+        </div>
+
+        <div class="legend">
+            <h4>Memory Layout</h4>
+            <div class="legend-item">
+                <span class="color-box" style="background: #4488ff;"></span>
+                <span>Process P1 Pages</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #444466;"></span>
+                <span>Free Frame</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #ffdd00;"></span>
+                <span>Translation Path</span>
+            </div>
+        </div>
+
+        <div class="concept-overlay">
+            <div class="concept-card">
+                <h4>Paging</h4>
+                <p>Paging divides memory into fixed-size blocks. The page table maps logical pages to physical frames.</p>
+            </div>
+        </div>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/examples/jsm/controls/OrbitControls": "https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js"
+        }
+    }
+    </script>
+    <script type="module">
+        import { initScene, translateAddress, resetCamera } from './scene.js';
+
+        window.translateQuick = (addr) => translateAddress(addr);
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const container = document.getElementById('scene-container');
+            initScene(container);
+
+            document.getElementById('btn-translate').addEventListener('click', () => {
+                const addr = parseInt(document.getElementById('address-input').value);
+                if (!isNaN(addr)) {
+                    translateAddress(addr);
+                }
+            });
+
+            document.getElementById('address-input').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    const addr = parseInt(e.target.value);
+                    if (!isNaN(addr)) {
+                        translateAddress(addr);
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>

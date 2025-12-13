@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OS 360° - Introduction to Operating Systems and the Kernel</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="app">
+        <!-- Header -->
+        <header class="header">
+            <h1>Introduction to Operating Systems & The Kernel</h1>
+            <p class="subtitle">360° Interactive Visualization</p>
+        </header>
+
+        <!-- Main visualization container -->
+        <div id="scene-container"></div>
+
+        <!-- Control panel -->
+        <div class="control-panel">
+            <h3>Controls</h3>
+            <div class="control-group">
+                <label>System Call Type:</label>
+                <select id="syscall-select">
+                    <option value="read">read() - Read from file</option>
+                    <option value="write">write() - Write to file</option>
+                    <option value="fork">fork() - Create process</option>
+                    <option value="exec">exec() - Execute program</option>
+                    <option value="open">open() - Open file</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <button id="btn-demo" class="btn btn-primary">
+                    <span class="icon">▶</span> Play System Call Demo
+                </button>
+            </div>
+            <div class="control-group">
+                <button id="btn-reset" class="btn btn-secondary">
+                    <span class="icon">↺</span> Reset Camera
+                </button>
+            </div>
+            <div class="control-group">
+                <p class="hint">Click on any object to learn more.<br>Drag to rotate, scroll to zoom.</p>
+            </div>
+        </div>
+
+        <!-- Legend -->
+        <div class="legend">
+            <h4>Legend</h4>
+            <div class="legend-item">
+                <span class="color-box" style="background: #00ffff;"></span>
+                <span>Kernel Core</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #4488ff;"></span>
+                <span>User Process</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #ff8800;"></span>
+                <span>CPU</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #00ff88;"></span>
+                <span>Memory</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #aa44ff;"></span>
+                <span>I/O Devices</span>
+            </div>
+        </div>
+
+        <!-- Concept explanation overlay -->
+        <div class="concept-overlay">
+            <div class="concept-card">
+                <h4>What is an Operating System?</h4>
+                <p>An operating system is software that manages computer hardware and provides services for programs. The kernel is its core component.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Three.js and scene script -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/examples/jsm/controls/OrbitControls": "https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js"
+        }
+    }
+    </script>
+    <script type="module">
+        import { initScene, playSystemCallDemo, resetCamera } from './scene.js';
+
+        // Initialize scene when DOM is ready
+        document.addEventListener('DOMContentLoaded', () => {
+            const container = document.getElementById('scene-container');
+            initScene(container);
+
+            // Button event listeners
+            document.getElementById('btn-demo').addEventListener('click', playSystemCallDemo);
+            document.getElementById('btn-reset').addEventListener('click', resetCamera);
+        });
+    </script>
+</body>
+</html>

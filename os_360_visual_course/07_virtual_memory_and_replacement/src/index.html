@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OS 360° - Virtual Memory & Page Replacement</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="app">
+        <header class="header">
+            <h1>Virtual Memory & Page Replacement</h1>
+            <p class="subtitle">360° Memory Orbit Visualization</p>
+        </header>
+
+        <div id="scene-container"></div>
+
+        <div class="control-panel">
+            <h3>Simulation Controls</h3>
+            <div class="control-group">
+                <label>Algorithm:</label>
+                <select id="algorithm-select">
+                    <option value="FIFO">FIFO (First-In-First-Out)</option>
+                    <option value="LRU">LRU (Least Recently Used)</option>
+                    <option value="Optimal">Optimal</option>
+                    <option value="Clock">Clock (Second Chance)</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label>Reference String:</label>
+                <input type="text" id="ref-string" value="1,2,3,4,1,2,5,1,2,3,4,5" placeholder="e.g., 1,2,3,4,1,2">
+            </div>
+            <div class="control-group">
+                <label>Speed: <span id="speed-value">1x</span></label>
+                <input type="range" id="speed-slider" min="0.5" max="3" step="0.5" value="1">
+            </div>
+            <div class="control-group button-group">
+                <button id="btn-step" class="btn btn-primary">
+                    <span class="icon">→</span> Step
+                </button>
+                <button id="btn-run" class="btn btn-secondary">
+                    <span class="icon">▶</span> Run
+                </button>
+            </div>
+            <div class="control-group">
+                <button id="btn-reset" class="btn btn-secondary">
+                    <span class="icon">↺</span> Reset
+                </button>
+            </div>
+        </div>
+
+        <div class="legend">
+            <h4>Legend</h4>
+            <div class="legend-item">
+                <span class="color-box" style="background: #00ffff;"></span>
+                <span>RAM (Fast)</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #663399;"></span>
+                <span>Disk (Slow)</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #00ff88;"></span>
+                <span>Page Hit</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #ff4444;"></span>
+                <span>Page Evicted</span>
+            </div>
+        </div>
+
+        <div class="concept-overlay">
+            <div class="concept-card">
+                <h4>Virtual Memory</h4>
+                <p>Virtual memory lets programs use more memory than RAM by storing some pages on disk. Page faults occur when accessing pages not in RAM.</p>
+            </div>
+        </div>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/examples/jsm/controls/OrbitControls": "https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js"
+        }
+    }
+    </script>
+    <script type="module">
+        import { initScene, step, autoRun, stopRun, reset, setAlgorithm, setReferenceString, setSpeed } from './scene.js';
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const container = document.getElementById('scene-container');
+            initScene(container);
+
+            document.getElementById('btn-step').addEventListener('click', step);
+            document.getElementById('btn-run').addEventListener('click', autoRun);
+            document.getElementById('btn-reset').addEventListener('click', reset);
+
+            document.getElementById('algorithm-select').addEventListener('change', (e) => {
+                setAlgorithm(e.target.value);
+                reset();
+            });
+
+            document.getElementById('ref-string').addEventListener('change', (e) => {
+                setReferenceString(e.target.value);
+            });
+
+            const speedSlider = document.getElementById('speed-slider');
+            speedSlider.addEventListener('input', (e) => {
+                const speed = parseFloat(e.target.value);
+                setSpeed(speed);
+                document.getElementById('speed-value').textContent = speed + 'x';
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OS 360° - Virtualization and Containers</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="app">
+        <header class="header">
+            <h1>Virtualization and Containers</h1>
+            <p class="subtitle">360° Data Center Visualization</p>
+        </header>
+
+        <div id="scene-container"></div>
+
+        <div class="control-panel">
+            <h3>View Controls</h3>
+            <div class="control-group">
+                <button id="btn-toggle" class="btn btn-primary">
+                    <span class="icon">🔄</span> Toggle Exploded View
+                </button>
+            </div>
+            <div class="control-group">
+                <p class="hint">Click on hosts, VMs, or containers to see details. Orbit around to see the layered architecture.</p>
+            </div>
+            <div class="comparison">
+                <h4>VM vs Container</h4>
+                <div class="compare-item">
+                    <span class="label">VM:</span>
+                    <span>Full OS, heavy, strong isolation</span>
+                </div>
+                <div class="compare-item">
+                    <span class="label">Container:</span>
+                    <span>Shared kernel, light, fast startup</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="legend">
+            <h4>Components</h4>
+            <div class="legend-item">
+                <span class="color-box" style="background: #888899;"></span>
+                <span>Physical Host</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #aa44ff;"></span>
+                <span>Hypervisor</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #4488ff;"></span>
+                <span>Virtual Machine</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #00ff88;"></span>
+                <span>Container</span>
+            </div>
+            <div class="legend-item">
+                <span class="color-box" style="background: #ffdd00;"></span>
+                <span>Shared Kernel</span>
+            </div>
+        </div>
+
+        <div class="concept-overlay">
+            <div class="concept-card">
+                <h4>Virtualization</h4>
+                <p>VMs run complete operating systems on virtual hardware. Containers share the host kernel but isolate applications using namespaces.</p>
+            </div>
+        </div>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/examples/jsm/controls/OrbitControls": "https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js"
+        }
+    }
+    </script>
+    <script type="module">
+        import { initScene, toggleViewMode, resetCamera } from './scene.js';
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const container = document.getElementById('scene-container');
+            initScene(container);
+
+            document.getElementById('btn-toggle').addEventListener('click', toggleViewMode);
+        });
+    </script>
+</body>
+</html>

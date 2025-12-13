@@ -1,0 +1,125 @@
+/* OS 360° Visual Course - Process Synchronization Styles */
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(135deg, #0f1520 0%, #1a2030 100%);
+    color: #ffffff;
+    min-height: 100vh;
+    overflow: hidden;
+}
+
+#app { position: relative; width: 100vw; height: 100vh; }
+
+.header {
+    position: absolute; top: 0; left: 0; right: 0;
+    padding: 20px 30px;
+    background: linear-gradient(180deg, rgba(15, 21, 32, 0.95) 0%, transparent 100%);
+    z-index: 100;
+}
+
+.header h1 {
+    font-size: 1.8rem; font-weight: 600;
+    color: #ff8844;
+    text-shadow: 0 0 20px rgba(255, 136, 68, 0.5);
+    margin-bottom: 5px;
+}
+
+.header .subtitle { font-size: 0.9rem; color: #ffaa88; opacity: 0.8; }
+
+#scene-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+
+.control-panel {
+    position: absolute; bottom: 20px; left: 20px; width: 280px; padding: 20px;
+    background: rgba(15, 21, 32, 0.9);
+    border: 1px solid rgba(255, 136, 68, 0.3);
+    border-radius: 12px; backdrop-filter: blur(10px); z-index: 100;
+}
+
+.control-panel h3 {
+    color: #ff8844; font-size: 1rem; margin-bottom: 15px;
+    padding-bottom: 10px; border-bottom: 1px solid rgba(255, 136, 68, 0.2);
+}
+
+.control-group { margin-bottom: 15px; }
+.control-group:last-child { margin-bottom: 0; }
+.control-group label { display: block; font-size: 0.85rem; color: #ffaa88; margin-bottom: 8px; }
+
+.control-group select, .control-group input[type="range"] {
+    width: 100%; padding: 10px 12px;
+    background: rgba(40, 30, 20, 0.8);
+    border: 1px solid rgba(255, 136, 68, 0.3);
+    border-radius: 6px; color: #ffffff; font-size: 0.9rem;
+    cursor: pointer; transition: all 0.3s ease;
+}
+
+.control-group select:hover, .control-group input[type="range"]:hover {
+    border-color: #ff8844; box-shadow: 0 0 10px rgba(255, 136, 68, 0.2);
+}
+
+.control-group input[type="range"] { -webkit-appearance: none; height: 8px; padding: 0; margin-top: 5px; }
+.control-group input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 18px; height: 18px;
+    background: #ff8844; border-radius: 50%; cursor: pointer;
+}
+
+.button-group { display: flex; gap: 10px; }
+
+.btn {
+    flex: 1; padding: 10px 14px; border: none; border-radius: 8px;
+    font-size: 0.85rem; font-weight: 500; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    transition: all 0.3s ease;
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, #cc6633 0%, #ff8844 100%);
+    color: #1a0a00;
+}
+
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(255, 136, 68, 0.4); }
+
+.btn-secondary {
+    background: rgba(40, 30, 20, 0.8); color: #ff8844;
+    border: 1px solid rgba(255, 136, 68, 0.3);
+}
+
+.btn-secondary:hover { background: rgba(60, 45, 30, 0.8); border-color: #ff8844; }
+
+.hint { font-size: 0.8rem; color: #996644; line-height: 1.5; text-align: center; }
+
+.legend {
+    position: absolute; bottom: 20px; right: 20px; padding: 15px 20px;
+    background: rgba(15, 21, 32, 0.9);
+    border: 1px solid rgba(255, 136, 68, 0.3);
+    border-radius: 12px; backdrop-filter: blur(10px); z-index: 100;
+}
+
+.legend h4 {
+    color: #ff8844; font-size: 0.9rem; margin-bottom: 12px;
+    padding-bottom: 8px; border-bottom: 1px solid rgba(255, 136, 68, 0.2);
+}
+
+.legend-item { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 0.85rem; }
+.legend-item:last-child { margin-bottom: 0; }
+.color-box { width: 16px; height: 16px; border-radius: 4px; box-shadow: 0 0 8px currentColor; }
+
+.concept-overlay { position: absolute; top: 100px; left: 20px; z-index: 100; }
+
+.concept-card {
+    width: 300px; padding: 20px;
+    background: rgba(15, 21, 32, 0.85);
+    border: 1px solid rgba(255, 136, 68, 0.3);
+    border-radius: 12px; backdrop-filter: blur(10px);
+}
+
+.concept-card h4 { color: #ff8844; font-size: 1rem; margin-bottom: 10px; }
+.concept-card p { font-size: 0.9rem; line-height: 1.6; color: #ddccbb; }
+
+@media (max-width: 768px) {
+    .header h1 { font-size: 1.4rem; }
+    .control-panel { width: 240px; padding: 15px; }
+    .legend { display: none; }
+    .concept-overlay { display: none; }
+}
