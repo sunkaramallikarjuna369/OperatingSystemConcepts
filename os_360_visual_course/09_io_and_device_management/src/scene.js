@@ -545,7 +545,273 @@ function resetCamera() {
     controls.update();
 }
 
+// ============================================
+// GUIDED TOUR SYSTEM - ENHANCED FOR LAYMEN
+// ============================================
+
+var tourLabels = [];
+
+function createFloatingLabel(text, position, color) {
+    color = color || '#00ffff';
+    var canvas = document.createElement('canvas');
+    var context = canvas.getContext('2d');
+    canvas.width = 512;
+    canvas.height = 160;
+    
+    context.fillStyle = 'rgba(0, 10, 20, 0.9)';
+    context.beginPath();
+    context.roundRect(10, 10, canvas.width - 20, canvas.height - 20, 15);
+    context.fill();
+    
+    context.strokeStyle = color;
+    context.lineWidth = 4;
+    context.beginPath();
+    context.roundRect(10, 10, canvas.width - 20, canvas.height - 20, 15);
+    context.stroke();
+    
+    context.fillStyle = '#ffffff';
+    context.font = 'bold 28px Arial';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    
+    var words = text.split(' ');
+    var lines = [];
+    var currentLine = '';
+    var maxWidth = canvas.width - 60;
+    
+    words.forEach(function(word) {
+        var testLine = currentLine + (currentLine ? ' ' : '') + word;
+        var metrics = context.measureText(testLine);
+        if (metrics.width > maxWidth && currentLine) {
+            lines.push(currentLine);
+            currentLine = word;
+        } else {
+            currentLine = testLine;
+        }
+    });
+    if (currentLine) lines.push(currentLine);
+    
+    var lineHeight = 35;
+    var startY = canvas.height / 2 - ((lines.length - 1) * lineHeight) / 2;
+    lines.forEach(function(line, i) {
+        context.fillText(line, canvas.width / 2, startY + i * lineHeight);
+    });
+    
+    var texture = new THREE.CanvasTexture(canvas);
+    var material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
+    var sprite = new THREE.Sprite(material);
+    sprite.position.copy(position);
+    sprite.scale.set(8, 2.5, 1);
+    sprite.renderOrder = 999;
+    
+    scene.add(sprite);
+    tourLabels.push(sprite);
+    
+    sprite.material.opacity = 0;
+    var startTime = Date.now();
+    function fadeIn() {
+        var elapsed = Date.now() - startTime;
+        var progress = Math.min(elapsed / 300, 1);
+        sprite.material.opacity = progress;
+        if (progress < 1) requestAnimationFrame(fadeIn);
+    }
+    fadeIn();
+    return sprite;
+}
+
+function clearTourVisuals() {
+    tourLabels.forEach(function(label) {
+        scene.remove(label);
+        if (label.material.map) label.material.map.dispose();
+        label.material.dispose();
+    });
+    tourLabels = [];
+}
+
+function dimOtherObjects(highlightType) {
+    scene.traverse(function(obj) {
+        if (obj.material && obj.userData && obj.userData.type) {
+            if (obj.userData.originalOpacity === undefined) {
+                obj.userData.originalOpacity = obj.material.opacity !== undefined ? obj.material.opacity : 1;
+            }
+            if (highlightType && obj.userData.type !== highlightType) {
+                obj.material.transparent = true;
+                obj.material.opacity = 0.2;
+            } else {
+                obj.material.opacity = obj.userData.originalOpacity;
+            }
+        }
+    });
+}
+
+function restoreAllObjects() {
+    scene.traverse(function(obj) {
+        if (obj.material && obj.userData && obj.userData.originalOpacity !== undefined) {
+            obj.material.opacity = obj.userData.originalOpacity;
+        }
+    });
+}
+
+var TOUR_STEPS = [
+    {
+        id: 'welcome',
+        title: 'Welcome to I/O and Device Management!',
+        description: 'Your computer talks to many devices - keyboard, mouse, disk, network. This visualization shows how the CPU communicates with all these devices!',
+        status: 'I/O management handles communication between CPU and devices.',
+        cameraPosition: { x: 0, y: 15, z: 20 },
+        action: function() {
+            createFloatingLabel('Welcome to I/O Management!', new THREE.Vector3(0, 8, 0), '#00ffff');
+        }
+    },
+    {
+        id: 'cpu',
+        title: 'CPU - The Brain',
+        description: 'The central tower is the CPU - the brain of your computer. It processes data and coordinates with all devices. But it can\'t do everything at once!',
+        status: 'The CPU is the central processor that runs your programs.',
+        cameraPosition: { x: 0, y: 10, z: 15 },
+        action: function() {
+            dimOtherObjects('cpu');
+            createFloatingLabel('CPU: The computer\'s brain', new THREE.Vector3(0, 6, 0), '#ff8844');
+        }
+    },
+    {
+        id: 'devices',
+        title: 'Devices - The Peripherals',
+        description: 'The colored boxes around the CPU are DEVICES - disk drives, keyboards, network cards. Each device needs to communicate with the CPU to work.',
+        status: 'Devices are peripherals that connect to your computer.',
+        cameraPosition: { x: 10, y: 12, z: 15 },
+        action: function() {
+            dimOtherObjects('device');
+            createFloatingLabel('DEVICES: Disk, keyboard, network...', new THREE.Vector3(5, 4, 0), '#00ff88');
+        }
+    },
+    {
+        id: 'interrupts',
+        title: 'Interrupts - "Hey CPU, I Need You!"',
+        description: 'When a device needs attention, it sends an INTERRUPT - like tapping someone on the shoulder. The CPU stops what it\'s doing and handles the request.',
+        status: 'Interrupts let devices get the CPU\'s attention immediately.',
+        cameraPosition: { x: 0, y: 15, z: 20 },
+        action: function() {
+            restoreAllObjects();
+            createFloatingLabel('INTERRUPT: Device taps CPU\'s shoulder', new THREE.Vector3(0, 8, 0), '#ffdd00');
+        }
+    },
+    {
+        id: 'polling',
+        title: 'Polling vs Interrupts',
+        description: 'POLLING is when the CPU keeps asking "Are you ready yet?" - wasteful! INTERRUPTS are better - the device says "I\'m ready!" when it\'s done.',
+        status: 'Interrupts are more efficient than polling for most devices.',
+        cameraPosition: { x: 0, y: 15, z: 20 },
+        action: function() {
+            restoreAllObjects();
+            createFloatingLabel('Polling = wasteful, Interrupts = smart', new THREE.Vector3(0, 8, 0), '#ff4444');
+        }
+    },
+    {
+        id: 'complete',
+        title: 'You Understand I/O Management!',
+        description: 'Now you know! DEVICES connect to the CPU, INTERRUPTS let them get attention, and the CPU coordinates everything. Click "Trigger Interrupt" to see it in action!',
+        status: 'Congratulations! Try triggering an interrupt to see how it works.',
+        cameraPosition: { x: 0, y: 15, z: 20 },
+        action: function() {
+            restoreAllObjects();
+            createFloatingLabel('Great job! Try the demo!', new THREE.Vector3(0, 8, 0), '#00ff88');
+        }
+    }
+];
+
+var currentStepIndex = 0;
+var isAutoPlaying = false;
+var autoPlayInterval = null;
+
+function setStatus(text) {
+    var statusText = document.getElementById('status-text');
+    if (statusText) statusText.textContent = text;
+}
+
+function updateTourPanel() {
+    var step = TOUR_STEPS[currentStepIndex];
+    var stepNum = document.getElementById('step-number');
+    var totalSteps = document.getElementById('total-steps');
+    var title = document.getElementById('tour-title');
+    var desc = document.getElementById('tour-description');
+    
+    if (stepNum) stepNum.textContent = 'Step ' + (currentStepIndex + 1);
+    if (totalSteps) totalSteps.textContent = TOUR_STEPS.length;
+    if (title) title.textContent = step.title;
+    if (desc) desc.textContent = step.description;
+    setStatus(step.status);
+    
+    var prevBtn = document.getElementById('btn-prev');
+    var nextBtn = document.getElementById('btn-next');
+    if (prevBtn) prevBtn.disabled = currentStepIndex === 0;
+    if (nextBtn) {
+        if (currentStepIndex === TOUR_STEPS.length - 1) nextBtn.textContent = 'Restart Tour';
+        else if (currentStepIndex === 0) nextBtn.textContent = 'Start Tour';
+        else nextBtn.textContent = 'Next';
+    }
+}
+
+function goToStep(index) {
+    if (index < 0 || index >= TOUR_STEPS.length) return;
+    currentStepIndex = index;
+    var step = TOUR_STEPS[currentStepIndex];
+    clearTourVisuals();
+    restoreAllObjects();
+    updateTourPanel();
+    if (step.cameraPosition) animateCameraTour(step.cameraPosition);
+    if (step.action) setTimeout(step.action, 600);
+}
+
+function animateCameraTour(targetPos) {
+    var startPos = { x: camera.position.x, y: camera.position.y, z: camera.position.z };
+    var duration = 1000;
+    var startTime = Date.now();
+    function animateStep() {
+        var elapsed = Date.now() - startTime;
+        var progress = Math.min(elapsed / duration, 1);
+        var eased = 1 - Math.pow(1 - progress, 3);
+        camera.position.x = startPos.x + (targetPos.x - startPos.x) * eased;
+        camera.position.y = startPos.y + (targetPos.y - startPos.y) * eased;
+        camera.position.z = startPos.z + (targetPos.z - startPos.z) * eased;
+        controls.update();
+        if (progress < 1) requestAnimationFrame(animateStep);
+    }
+    animateStep();
+}
+
+function nextStep() {
+    if (currentStepIndex >= TOUR_STEPS.length - 1) goToStep(0);
+    else goToStep(currentStepIndex + 1);
+}
+
+function previousStep() {
+    if (currentStepIndex > 0) goToStep(currentStepIndex - 1);
+}
+
+function toggleAutoPlay() {
+    var autoBtn = document.getElementById('btn-auto');
+    if (isAutoPlaying) {
+        isAutoPlaying = false;
+        if (autoPlayInterval) { clearInterval(autoPlayInterval); autoPlayInterval = null; }
+        if (autoBtn) autoBtn.textContent = 'Auto Play';
+    } else {
+        isAutoPlaying = true;
+        if (autoBtn) autoBtn.textContent = 'Stop';
+        autoPlayInterval = setInterval(function() {
+            if (currentStepIndex >= TOUR_STEPS.length - 1) toggleAutoPlay();
+            else nextStep();
+        }, 5000);
+        if (currentStepIndex === 0) nextStep();
+    }
+}
+
+setTimeout(function() { updateTourPanel(); }, 100);
+
 // Expose functions globally
 window.initScene = initScene;
 window.triggerInterrupt = triggerInterrupt;
 window.resetCamera = resetCamera;
+window.nextStep = nextStep;
+window.previousStep = previousStep;
+window.toggleAutoPlay = toggleAutoPlay;

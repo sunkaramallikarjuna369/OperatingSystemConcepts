@@ -527,7 +527,263 @@ function resetCamera() {
     controls.update();
 }
 
+// ============================================
+// GUIDED TOUR SYSTEM - ENHANCED FOR LAYMEN
+// ============================================
+
+var tourLabels = [];
+
+function createFloatingLabel(text, position, color) {
+    color = color || '#00ffff';
+    var canvas = document.createElement('canvas');
+    var context = canvas.getContext('2d');
+    canvas.width = 512;
+    canvas.height = 160;
+    
+    context.fillStyle = 'rgba(0, 10, 20, 0.9)';
+    context.beginPath();
+    context.roundRect(10, 10, canvas.width - 20, canvas.height - 20, 15);
+    context.fill();
+    
+    context.strokeStyle = color;
+    context.lineWidth = 4;
+    context.beginPath();
+    context.roundRect(10, 10, canvas.width - 20, canvas.height - 20, 15);
+    context.stroke();
+    
+    context.fillStyle = '#ffffff';
+    context.font = 'bold 28px Arial';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    
+    var words = text.split(' ');
+    var lines = [];
+    var currentLine = '';
+    var maxWidth = canvas.width - 60;
+    
+    words.forEach(function(word) {
+        var testLine = currentLine + (currentLine ? ' ' : '') + word;
+        var metrics = context.measureText(testLine);
+        if (metrics.width > maxWidth && currentLine) {
+            lines.push(currentLine);
+            currentLine = word;
+        } else {
+            currentLine = testLine;
+        }
+    });
+    if (currentLine) lines.push(currentLine);
+    
+    var lineHeight = 35;
+    var startY = canvas.height / 2 - ((lines.length - 1) * lineHeight) / 2;
+    lines.forEach(function(line, i) {
+        context.fillText(line, canvas.width / 2, startY + i * lineHeight);
+    });
+    
+    var texture = new THREE.CanvasTexture(canvas);
+    var material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
+    var sprite = new THREE.Sprite(material);
+    sprite.position.copy(position);
+    sprite.scale.set(8, 2.5, 1);
+    sprite.renderOrder = 999;
+    
+    scene.add(sprite);
+    tourLabels.push(sprite);
+    
+    sprite.material.opacity = 0;
+    var startTime = Date.now();
+    function fadeIn() {
+        var elapsed = Date.now() - startTime;
+        var progress = Math.min(elapsed / 300, 1);
+        sprite.material.opacity = progress;
+        if (progress < 1) requestAnimationFrame(fadeIn);
+    }
+    fadeIn();
+    return sprite;
+}
+
+function clearTourVisuals() {
+    tourLabels.forEach(function(label) {
+        scene.remove(label);
+        if (label.material.map) label.material.map.dispose();
+        label.material.dispose();
+    });
+    tourLabels = [];
+}
+
+function restoreAllObjects() {
+    scene.traverse(function(obj) {
+        if (obj.material && obj.userData && obj.userData.originalOpacity !== undefined) {
+            obj.material.opacity = obj.userData.originalOpacity;
+        }
+    });
+}
+
+var TOUR_STEPS = [
+    {
+        id: 'welcome',
+        title: 'Welcome to Disk Scheduling!',
+        description: 'Imagine a record player with a needle that reads data. The disk spins, and the needle (head) moves to different tracks. Scheduling decides the best order to read data!',
+        status: 'Disk scheduling optimizes the order of read/write requests.',
+        cameraPosition: { x: 0, y: 15, z: 15 },
+        action: function() {
+            createFloatingLabel('Welcome to Disk Scheduling!', new THREE.Vector3(0, 8, 0), '#00ffff');
+        }
+    },
+    {
+        id: 'platter',
+        title: 'Disk Platter - The Spinning Record',
+        description: 'The spinning disk is the PLATTER - where data is stored in circular tracks. Each track is like a groove on a vinyl record, numbered from center (0) to edge.',
+        status: 'The platter stores data in circular tracks, like grooves on a record.',
+        cameraPosition: { x: 0, y: 12, z: 12 },
+        action: function() {
+            createFloatingLabel('PLATTER: Data stored in circular tracks', new THREE.Vector3(0, 5, 0), '#00ff88');
+        }
+    },
+    {
+        id: 'head',
+        title: 'Read/Write Head - The Needle',
+        description: 'The arm with the glowing tip is the READ/WRITE HEAD. It moves in and out to reach different tracks. Moving the head takes time - that\'s called SEEK TIME.',
+        status: 'The head moves to different tracks. Seek time is the time to move.',
+        cameraPosition: { x: 8, y: 10, z: 10 },
+        action: function() {
+            createFloatingLabel('HEAD: Moves to read/write data', new THREE.Vector3(5, 5, 0), '#ff8844');
+        }
+    },
+    {
+        id: 'fcfs',
+        title: 'FCFS - First Come, First Served',
+        description: 'FCFS serves requests in the order they arrive. Simple but inefficient - the head might jump back and forth across the disk like a confused shopper!',
+        status: 'FCFS: Simple but can cause lots of head movement.',
+        cameraPosition: { x: 0, y: 15, z: 15 },
+        action: function() {
+            createFloatingLabel('FCFS: Serve in arrival order (simple)', new THREE.Vector3(0, 8, 0), '#4488ff');
+        }
+    },
+    {
+        id: 'sstf',
+        title: 'SSTF - Shortest Seek Time First',
+        description: 'SSTF always goes to the nearest request. Like a smart shopper who grabs nearby items first. Faster, but some requests might wait forever (starvation)!',
+        status: 'SSTF: Go to nearest request. Fast but can cause starvation.',
+        cameraPosition: { x: 0, y: 15, z: 15 },
+        action: function() {
+            createFloatingLabel('SSTF: Go to nearest (fast but unfair)', new THREE.Vector3(0, 8, 0), '#ffdd00');
+        }
+    },
+    {
+        id: 'scan',
+        title: 'SCAN - The Elevator Algorithm',
+        description: 'SCAN moves the head in one direction, serving all requests, then reverses. Like an elevator that goes up, stops at each floor, then goes down. Fair and efficient!',
+        status: 'SCAN: Move in one direction, then reverse. Like an elevator.',
+        cameraPosition: { x: 0, y: 15, z: 15 },
+        action: function() {
+            createFloatingLabel('SCAN: Elevator algorithm (fair)', new THREE.Vector3(0, 8, 0), '#ff4444');
+        }
+    },
+    {
+        id: 'complete',
+        title: 'You Understand Disk Scheduling!',
+        description: 'Now you know! The HEAD moves to TRACKS on the PLATTER. FCFS is simple, SSTF is fast, and SCAN is fair. Try different algorithms to see how they work!',
+        status: 'Congratulations! Try different algorithms to compare them.',
+        cameraPosition: { x: 0, y: 15, z: 15 },
+        action: function() {
+            restoreAllObjects();
+            createFloatingLabel('Great job! Try the simulation!', new THREE.Vector3(0, 8, 0), '#00ff88');
+        }
+    }
+];
+
+var currentStepIndex = 0;
+var isAutoPlaying = false;
+var autoPlayInterval = null;
+
+function setStatus(text) {
+    var statusText = document.getElementById('status-text');
+    if (statusText) statusText.textContent = text;
+}
+
+function updateTourPanel() {
+    var step = TOUR_STEPS[currentStepIndex];
+    var stepNum = document.getElementById('step-number');
+    var totalSteps = document.getElementById('total-steps');
+    var title = document.getElementById('tour-title');
+    var desc = document.getElementById('tour-description');
+    
+    if (stepNum) stepNum.textContent = 'Step ' + (currentStepIndex + 1);
+    if (totalSteps) totalSteps.textContent = TOUR_STEPS.length;
+    if (title) title.textContent = step.title;
+    if (desc) desc.textContent = step.description;
+    setStatus(step.status);
+    
+    var prevBtn = document.getElementById('btn-prev');
+    var nextBtn = document.getElementById('btn-next');
+    if (prevBtn) prevBtn.disabled = currentStepIndex === 0;
+    if (nextBtn) {
+        if (currentStepIndex === TOUR_STEPS.length - 1) nextBtn.textContent = 'Restart Tour';
+        else if (currentStepIndex === 0) nextBtn.textContent = 'Start Tour';
+        else nextBtn.textContent = 'Next';
+    }
+}
+
+function goToStep(index) {
+    if (index < 0 || index >= TOUR_STEPS.length) return;
+    currentStepIndex = index;
+    var step = TOUR_STEPS[currentStepIndex];
+    clearTourVisuals();
+    restoreAllObjects();
+    updateTourPanel();
+    if (step.cameraPosition) animateCameraTour(step.cameraPosition);
+    if (step.action) setTimeout(step.action, 600);
+}
+
+function animateCameraTour(targetPos) {
+    var startPos = { x: camera.position.x, y: camera.position.y, z: camera.position.z };
+    var duration = 1000;
+    var startTime = Date.now();
+    function animateStep() {
+        var elapsed = Date.now() - startTime;
+        var progress = Math.min(elapsed / duration, 1);
+        var eased = 1 - Math.pow(1 - progress, 3);
+        camera.position.x = startPos.x + (targetPos.x - startPos.x) * eased;
+        camera.position.y = startPos.y + (targetPos.y - startPos.y) * eased;
+        camera.position.z = startPos.z + (targetPos.z - startPos.z) * eased;
+        controls.update();
+        if (progress < 1) requestAnimationFrame(animateStep);
+    }
+    animateStep();
+}
+
+function nextStep() {
+    if (currentStepIndex >= TOUR_STEPS.length - 1) goToStep(0);
+    else goToStep(currentStepIndex + 1);
+}
+
+function previousStep() {
+    if (currentStepIndex > 0) goToStep(currentStepIndex - 1);
+}
+
+function toggleAutoPlay() {
+    var autoBtn = document.getElementById('btn-auto');
+    if (isAutoPlaying) {
+        isAutoPlaying = false;
+        if (autoPlayInterval) { clearInterval(autoPlayInterval); autoPlayInterval = null; }
+        if (autoBtn) autoBtn.textContent = 'Auto Play';
+    } else {
+        isAutoPlaying = true;
+        if (autoBtn) autoBtn.textContent = 'Stop';
+        autoPlayInterval = setInterval(function() {
+            if (currentStepIndex >= TOUR_STEPS.length - 1) toggleAutoPlay();
+            else nextStep();
+        }, 5000);
+        if (currentStepIndex === 0) nextStep();
+    }
+}
+
+setTimeout(function() { updateTourPanel(); }, 100);
+
 // Expose functions globally
 window.initScene = initScene;
 window.setAlgorithm = setAlgorithm;
 window.resetCamera = resetCamera;
+window.nextStep = nextStep;
+window.previousStep = previousStep;
+window.toggleAutoPlay = toggleAutoPlay;

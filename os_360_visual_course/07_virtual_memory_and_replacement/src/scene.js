@@ -637,7 +637,273 @@ function resetCamera() {
     controls.update();
 }
 
+// ============================================
+// GUIDED TOUR SYSTEM - ENHANCED FOR LAYMEN
+// ============================================
+
+var tourLabels = [];
+
+function createFloatingLabel(text, position, color) {
+    color = color || '#00ffff';
+    var canvas = document.createElement('canvas');
+    var context = canvas.getContext('2d');
+    canvas.width = 512;
+    canvas.height = 160;
+    
+    context.fillStyle = 'rgba(0, 10, 20, 0.9)';
+    context.beginPath();
+    context.roundRect(10, 10, canvas.width - 20, canvas.height - 20, 15);
+    context.fill();
+    
+    context.strokeStyle = color;
+    context.lineWidth = 4;
+    context.beginPath();
+    context.roundRect(10, 10, canvas.width - 20, canvas.height - 20, 15);
+    context.stroke();
+    
+    context.fillStyle = '#ffffff';
+    context.font = 'bold 28px Arial';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    
+    var words = text.split(' ');
+    var lines = [];
+    var currentLine = '';
+    var maxWidth = canvas.width - 60;
+    
+    words.forEach(function(word) {
+        var testLine = currentLine + (currentLine ? ' ' : '') + word;
+        var metrics = context.measureText(testLine);
+        if (metrics.width > maxWidth && currentLine) {
+            lines.push(currentLine);
+            currentLine = word;
+        } else {
+            currentLine = testLine;
+        }
+    });
+    if (currentLine) lines.push(currentLine);
+    
+    var lineHeight = 35;
+    var startY = canvas.height / 2 - ((lines.length - 1) * lineHeight) / 2;
+    lines.forEach(function(line, i) {
+        context.fillText(line, canvas.width / 2, startY + i * lineHeight);
+    });
+    
+    var texture = new THREE.CanvasTexture(canvas);
+    var material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
+    var sprite = new THREE.Sprite(material);
+    sprite.position.copy(position);
+    sprite.scale.set(8, 2.5, 1);
+    sprite.renderOrder = 999;
+    
+    scene.add(sprite);
+    tourLabels.push(sprite);
+    
+    sprite.material.opacity = 0;
+    var startTime = Date.now();
+    function fadeIn() {
+        var elapsed = Date.now() - startTime;
+        var progress = Math.min(elapsed / 300, 1);
+        sprite.material.opacity = progress;
+        if (progress < 1) requestAnimationFrame(fadeIn);
+    }
+    fadeIn();
+    return sprite;
+}
+
+function clearTourVisuals() {
+    tourLabels.forEach(function(label) {
+        scene.remove(label);
+        if (label.material.map) label.material.map.dispose();
+        label.material.dispose();
+    });
+    tourLabels = [];
+}
+
+function dimOtherObjects(highlightType) {
+    scene.traverse(function(obj) {
+        if (obj.material && obj.userData && obj.userData.type) {
+            if (obj.userData.originalOpacity === undefined) {
+                obj.userData.originalOpacity = obj.material.opacity !== undefined ? obj.material.opacity : 1;
+            }
+            if (highlightType && obj.userData.type !== highlightType) {
+                obj.material.transparent = true;
+                obj.material.opacity = 0.2;
+            } else {
+                obj.material.opacity = obj.userData.originalOpacity;
+            }
+        }
+    });
+}
+
+function restoreAllObjects() {
+    scene.traverse(function(obj) {
+        if (obj.material && obj.userData && obj.userData.originalOpacity !== undefined) {
+            obj.material.opacity = obj.userData.originalOpacity;
+        }
+    });
+}
+
+var TOUR_STEPS = [
+    {
+        id: 'welcome',
+        title: 'Welcome to Virtual Memory!',
+        description: 'Imagine your RAM is a small desk, but you have a huge filing cabinet (disk). Virtual memory lets programs use more space than fits on the desk by swapping papers back and forth!',
+        status: 'Virtual memory lets programs use more memory than physically available.',
+        cameraPosition: { x: 0, y: 15, z: 15 },
+        action: function() {
+            createFloatingLabel('Welcome to Virtual Memory!', new THREE.Vector3(0, 8, 0), '#00ffff');
+        }
+    },
+    {
+        id: 'ram',
+        title: 'RAM - The Fast Inner Ring',
+        description: 'The inner glowing ring is RAM - fast but limited. Only a few pages can fit here at once. Think of it as your desk - small but quick to access.',
+        status: 'RAM is fast but limited. Pages here can be accessed instantly.',
+        cameraPosition: { x: 0, y: 10, z: 12 },
+        action: function() {
+            dimOtherObjects('ram');
+            createFloatingLabel('RAM: Fast but small (your desk)', new THREE.Vector3(0, 5, 0), '#00ff88');
+        }
+    },
+    {
+        id: 'disk',
+        title: 'Disk - The Slow Outer Ring',
+        description: 'The outer ring is DISK storage - huge but slow. Pages not in RAM live here. Like a filing cabinet - lots of space but takes time to find things.',
+        status: 'Disk is slow but huge. Pages here take longer to access.',
+        cameraPosition: { x: 0, y: 15, z: 18 },
+        action: function() {
+            dimOtherObjects('disk');
+            createFloatingLabel('DISK: Slow but huge (filing cabinet)', new THREE.Vector3(0, 3, 8), '#ff8844');
+        }
+    },
+    {
+        id: 'pagefault',
+        title: 'Page Fault - Need Something from the Cabinet',
+        description: 'When a program needs a page not in RAM, that\'s a PAGE FAULT. The computer must fetch it from disk (slow!) and maybe kick out another page to make room.',
+        status: 'Page fault = page not in RAM. Must fetch from disk (slow!).',
+        cameraPosition: { x: 0, y: 15, z: 15 },
+        action: function() {
+            restoreAllObjects();
+            createFloatingLabel('PAGE FAULT: Fetch from disk!', new THREE.Vector3(0, 8, 0), '#ff4444');
+        }
+    },
+    {
+        id: 'replacement',
+        title: 'Page Replacement - Who Gets Kicked Out?',
+        description: 'When RAM is full and we need a new page, we must REPLACE one. FIFO kicks out the oldest. LRU kicks out the least recently used. Optimal knows the future (impossible in real life!).',
+        status: 'Replacement algorithms decide which page to remove from RAM.',
+        cameraPosition: { x: 0, y: 15, z: 15 },
+        action: function() {
+            restoreAllObjects();
+            createFloatingLabel('FIFO, LRU, Optimal: Who leaves?', new THREE.Vector3(0, 8, 0), '#ffdd00');
+        }
+    },
+    {
+        id: 'complete',
+        title: 'You Understand Virtual Memory!',
+        description: 'Now you know! RAM is fast but small, DISK is slow but huge. PAGE FAULTS happen when we need something from disk. REPLACEMENT decides who gets kicked out!',
+        status: 'Congratulations! Try different algorithms to see how they perform.',
+        cameraPosition: { x: 0, y: 15, z: 15 },
+        action: function() {
+            restoreAllObjects();
+            createFloatingLabel('Great job! Try the simulation!', new THREE.Vector3(0, 8, 0), '#00ff88');
+        }
+    }
+];
+
+var currentStepIndex = 0;
+var isAutoPlaying = false;
+var autoPlayInterval = null;
+
+function setStatus(text) {
+    var statusText = document.getElementById('status-text');
+    if (statusText) statusText.textContent = text;
+}
+
+function updateTourPanel() {
+    var step = TOUR_STEPS[currentStepIndex];
+    var stepNum = document.getElementById('step-number');
+    var totalSteps = document.getElementById('total-steps');
+    var title = document.getElementById('tour-title');
+    var desc = document.getElementById('tour-description');
+    
+    if (stepNum) stepNum.textContent = 'Step ' + (currentStepIndex + 1);
+    if (totalSteps) totalSteps.textContent = TOUR_STEPS.length;
+    if (title) title.textContent = step.title;
+    if (desc) desc.textContent = step.description;
+    setStatus(step.status);
+    
+    var prevBtn = document.getElementById('btn-prev');
+    var nextBtn = document.getElementById('btn-next');
+    if (prevBtn) prevBtn.disabled = currentStepIndex === 0;
+    if (nextBtn) {
+        if (currentStepIndex === TOUR_STEPS.length - 1) nextBtn.textContent = 'Restart Tour';
+        else if (currentStepIndex === 0) nextBtn.textContent = 'Start Tour';
+        else nextBtn.textContent = 'Next';
+    }
+}
+
+function goToStep(index) {
+    if (index < 0 || index >= TOUR_STEPS.length) return;
+    currentStepIndex = index;
+    var step = TOUR_STEPS[currentStepIndex];
+    clearTourVisuals();
+    restoreAllObjects();
+    updateTourPanel();
+    if (step.cameraPosition) animateCameraTour(step.cameraPosition);
+    if (step.action) setTimeout(step.action, 600);
+}
+
+function animateCameraTour(targetPos) {
+    var startPos = { x: camera.position.x, y: camera.position.y, z: camera.position.z };
+    var duration = 1000;
+    var startTime = Date.now();
+    function animateStep() {
+        var elapsed = Date.now() - startTime;
+        var progress = Math.min(elapsed / duration, 1);
+        var eased = 1 - Math.pow(1 - progress, 3);
+        camera.position.x = startPos.x + (targetPos.x - startPos.x) * eased;
+        camera.position.y = startPos.y + (targetPos.y - startPos.y) * eased;
+        camera.position.z = startPos.z + (targetPos.z - startPos.z) * eased;
+        controls.update();
+        if (progress < 1) requestAnimationFrame(animateStep);
+    }
+    animateStep();
+}
+
+function nextStep() {
+    if (currentStepIndex >= TOUR_STEPS.length - 1) goToStep(0);
+    else goToStep(currentStepIndex + 1);
+}
+
+function previousStep() {
+    if (currentStepIndex > 0) goToStep(currentStepIndex - 1);
+}
+
+function toggleAutoPlay() {
+    var autoBtn = document.getElementById('btn-auto');
+    if (isAutoPlaying) {
+        isAutoPlaying = false;
+        if (autoPlayInterval) { clearInterval(autoPlayInterval); autoPlayInterval = null; }
+        if (autoBtn) autoBtn.textContent = 'Auto Play';
+    } else {
+        isAutoPlaying = true;
+        if (autoBtn) autoBtn.textContent = 'Stop';
+        autoPlayInterval = setInterval(function() {
+            if (currentStepIndex >= TOUR_STEPS.length - 1) toggleAutoPlay();
+            else nextStep();
+        }, 5000);
+        if (currentStepIndex === 0) nextStep();
+    }
+}
+
+setTimeout(function() { updateTourPanel(); }, 100);
+
 // Expose functions globally
 window.initScene = initScene;
 window.setAlgorithm = setAlgorithm;
 window.resetCamera = resetCamera;
+window.nextStep = nextStep;
+window.previousStep = previousStep;
+window.toggleAutoPlay = toggleAutoPlay;
