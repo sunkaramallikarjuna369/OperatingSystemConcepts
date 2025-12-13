@@ -730,8 +730,200 @@ function resetCamera() {
     controls.update();
 }
 
+// ============================================
+// GUIDED TOUR SYSTEM
+// ============================================
+
+var TOUR_STEPS = [
+    {
+        id: 'welcome',
+        title: 'Welcome to CPU Scheduling!',
+        description: 'Imagine a restaurant with ONE chef (the CPU) and many orders (processes) waiting to be cooked. The scheduler decides which order gets cooked next!',
+        status: 'This visualization shows how the CPU decides which program to run next.',
+        cameraPosition: { x: 12, y: 10, z: 12 },
+        highlight: null
+    },
+    {
+        id: 'cpu',
+        title: 'The CPU Station - The Chef',
+        description: 'See that glowing platform in the center? That\'s the CPU - your computer\'s "chef". It can only work on ONE process at a time, just like a chef can only cook one dish at a time.',
+        status: 'The CPU is the brain of your computer. It executes instructions one process at a time.',
+        cameraPosition: { x: 6, y: 5, z: 6 },
+        highlight: 'cpu'
+    },
+    {
+        id: 'queue',
+        title: 'The Ready Queue - Waiting Orders',
+        description: 'The colored balls on the circular track are PROCESSES waiting their turn. This is called the READY QUEUE - like orders waiting to be cooked.',
+        status: 'Processes wait in the ready queue until the CPU is ready to work on them.',
+        cameraPosition: { x: 10, y: 8, z: 10 },
+        highlight: 'process'
+    },
+    {
+        id: 'fcfs',
+        title: 'First-Come, First-Served (FCFS)',
+        description: 'The simplest algorithm: whoever arrives first gets served first. Fair, but a long process can make everyone wait (like a big order holding up the line).',
+        status: 'FCFS: Simple and fair, but short processes may wait behind long ones.',
+        cameraPosition: { x: 12, y: 10, z: 12 },
+        highlight: null
+    },
+    {
+        id: 'sjf',
+        title: 'Shortest Job First (SJF)',
+        description: 'The shortest process goes first. This minimizes average waiting time, but long processes might wait forever if short ones keep arriving!',
+        status: 'SJF: Efficient but can starve long processes. Best average wait time.',
+        cameraPosition: { x: 12, y: 10, z: 12 },
+        highlight: null
+    },
+    {
+        id: 'roundrobin',
+        title: 'Round Robin - Taking Turns',
+        description: 'Each process gets a small time slice (quantum), then goes back to the queue. Everyone gets a fair share! Like giving each order a few minutes of cooking time.',
+        status: 'Round Robin: Fair sharing. Each process gets equal CPU time slices.',
+        cameraPosition: { x: 12, y: 10, z: 12 },
+        highlight: null
+    },
+    {
+        id: 'complete',
+        title: 'You\'re a Scheduling Expert!',
+        description: 'Now you understand CPU scheduling! Try different algorithms using the dropdown and watch how processes move. Notice how waiting times change with each algorithm.',
+        status: 'Congratulations! Try the simulation controls to see scheduling in action!',
+        cameraPosition: { x: 12, y: 10, z: 12 },
+        highlight: null
+    }
+];
+
+var currentStepIndex = 0;
+var isAutoPlaying = false;
+var autoPlayInterval = null;
+
+function setStatus(text) {
+    var statusText = document.getElementById('status-text');
+    if (statusText) {
+        statusText.textContent = text;
+    }
+}
+
+function updateTourPanel() {
+    var step = TOUR_STEPS[currentStepIndex];
+    
+    document.getElementById('step-number').textContent = 'Step ' + (currentStepIndex + 1);
+    document.getElementById('total-steps').textContent = TOUR_STEPS.length;
+    document.getElementById('tour-title').textContent = step.title;
+    document.getElementById('tour-description').textContent = step.description;
+    
+    setStatus(step.status);
+    
+    var prevBtn = document.getElementById('btn-prev');
+    var nextBtn = document.getElementById('btn-next');
+    
+    prevBtn.disabled = currentStepIndex === 0;
+    
+    if (currentStepIndex === TOUR_STEPS.length - 1) {
+        nextBtn.textContent = 'Restart Tour';
+    } else if (currentStepIndex === 0) {
+        nextBtn.textContent = 'Start Tour';
+    } else {
+        nextBtn.textContent = 'Next';
+    }
+}
+
+function goToStep(index) {
+    if (index < 0 || index >= TOUR_STEPS.length) return;
+    
+    currentStepIndex = index;
+    var step = TOUR_STEPS[currentStepIndex];
+    
+    updateTourPanel();
+    
+    if (step.cameraPosition) {
+        animateCameraTour(step.cameraPosition);
+    }
+}
+
+function animateCameraTour(targetPos) {
+    var startPos = {
+        x: camera.position.x,
+        y: camera.position.y,
+        z: camera.position.z
+    };
+    var duration = 1000;
+    var startTime = Date.now();
+    
+    function animateStep() {
+        var elapsed = Date.now() - startTime;
+        var progress = Math.min(elapsed / duration, 1);
+        var eased = 1 - Math.pow(1 - progress, 3);
+        
+        camera.position.x = startPos.x + (targetPos.x - startPos.x) * eased;
+        camera.position.y = startPos.y + (targetPos.y - startPos.y) * eased;
+        camera.position.z = startPos.z + (targetPos.z - startPos.z) * eased;
+        
+        controls.update();
+        
+        if (progress < 1) {
+            requestAnimationFrame(animateStep);
+        }
+    }
+    
+    animateStep();
+}
+
+function nextStep() {
+    if (currentStepIndex >= TOUR_STEPS.length - 1) {
+        goToStep(0);
+    } else {
+        goToStep(currentStepIndex + 1);
+    }
+}
+
+function previousStep() {
+    if (currentStepIndex > 0) {
+        goToStep(currentStepIndex - 1);
+    }
+}
+
+function toggleAutoPlay() {
+    var autoBtn = document.getElementById('btn-auto');
+    
+    if (isAutoPlaying) {
+        isAutoPlaying = false;
+        if (autoPlayInterval) {
+            clearInterval(autoPlayInterval);
+            autoPlayInterval = null;
+        }
+        autoBtn.textContent = 'Auto Play';
+    } else {
+        isAutoPlaying = true;
+        autoBtn.textContent = 'Stop';
+        
+        autoPlayInterval = setInterval(function() {
+            if (currentStepIndex >= TOUR_STEPS.length - 1) {
+                toggleAutoPlay();
+            } else {
+                nextStep();
+            }
+        }, 5000);
+        
+        if (currentStepIndex === 0) {
+            nextStep();
+        }
+    }
+}
+
+setTimeout(function() {
+    updateTourPanel();
+}, 100);
+
 // Expose functions globally
 window.initScene = initScene;
 window.setAlgorithm = setAlgorithm;
 window.setSimulationSpeed = setSimulationSpeed;
 window.resetCamera = resetCamera;
+window.startSimulation = startSimulation;
+window.pauseSimulation = pauseSimulation;
+window.stepSimulation = stepSimulation;
+window.resetSimulation = resetSimulation;
+window.nextStep = nextStep;
+window.previousStep = previousStep;
+window.toggleAutoPlay = toggleAutoPlay;

@@ -15,6 +15,29 @@
 
         <div id="scene-container"></div>
 
+        <!-- Guided Tour Panel -->
+        <div class="tour-panel" id="tour-panel">
+            <h3>Guided Tour</h3>
+            <div class="tour-step-indicator">
+                <span id="step-number">Step 1</span> of <span id="total-steps">7</span>
+            </div>
+            <div class="tour-content" id="tour-content">
+                <h4 id="tour-title">Welcome!</h4>
+                <p id="tour-description">Click "Start Tour" to learn about Deadlocks.</p>
+            </div>
+            <div class="tour-buttons">
+                <button id="btn-prev" class="btn btn-secondary" disabled>Previous</button>
+                <button id="btn-next" class="btn btn-primary">Start Tour</button>
+                <button id="btn-auto" class="btn btn-secondary">Auto Play</button>
+            </div>
+        </div>
+
+        <!-- What's Happening Now - Status Bar -->
+        <div class="status-bar" id="status-bar">
+            <div class="status-icon">💡</div>
+            <div class="status-text" id="status-text">Welcome! Use the Guided Tour to understand deadlocks.</div>
+        </div>
+
         <div class="control-panel">
             <h3>Deadlock Controls</h3>
             <div class="control-group">
@@ -80,6 +103,11 @@
             document.getElementById('btn-detect').addEventListener('click', detectDeadlock);
             document.getElementById('btn-bankers').addEventListener('click', runBankersAlgorithm);
             document.getElementById('btn-reset').addEventListener('click', resetVisualization);
+            
+            // Tour button event listeners
+            document.getElementById('btn-prev').addEventListener('click', previousStep);
+            document.getElementById('btn-next').addEventListener('click', nextStep);
+            document.getElementById('btn-auto').addEventListener('click', toggleAutoPlay);
         });
     </script>
 </body>

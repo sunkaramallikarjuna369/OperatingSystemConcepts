@@ -654,9 +654,197 @@ function resetCamera() {
     controls.update();
 }
 
+// ============================================
+// GUIDED TOUR SYSTEM
+// ============================================
+
+var TOUR_STEPS = [
+    {
+        id: 'welcome',
+        title: 'Welcome to Deadlock City!',
+        description: 'Imagine a traffic jam where cars are stuck in a circle - each car waiting for the one in front to move, but nobody can! That\'s a DEADLOCK in computers.',
+        status: 'This visualization shows how processes can get stuck waiting for each other forever.',
+        cameraPosition: { x: 12, y: 8, z: 12 },
+        highlight: null
+    },
+    {
+        id: 'processes',
+        title: 'Processes - The Blue Spheres',
+        description: 'The BLUE spheres are PROCESSES - running programs that need resources to do their work. Think of them as workers who need tools.',
+        status: 'Processes are programs that need resources (like files, memory, or devices) to run.',
+        cameraPosition: { x: 8, y: 6, z: 8 },
+        highlight: 'process'
+    },
+    {
+        id: 'resources',
+        title: 'Resources - The Orange Boxes',
+        description: 'The ORANGE boxes are RESOURCES - things processes need, like files, printers, or memory. Each resource can only be used by ONE process at a time.',
+        status: 'Resources are limited things that processes must share (files, printers, memory, etc.).',
+        cameraPosition: { x: 10, y: 6, z: 10 },
+        highlight: 'resource'
+    },
+    {
+        id: 'edges',
+        title: 'Request and Assignment Edges',
+        description: 'YELLOW lines = "I want this resource" (request). GREEN lines = "I have this resource" (assignment). When these form a CIRCLE, we have a deadlock!',
+        status: 'Yellow = requesting, Green = holding. A cycle of these edges means deadlock!',
+        cameraPosition: { x: 12, y: 8, z: 12 },
+        highlight: null
+    },
+    {
+        id: 'deadlock',
+        title: 'The Deadly Cycle',
+        description: 'DEADLOCK happens when: Process A holds Resource 1 and wants Resource 2, while Process B holds Resource 2 and wants Resource 1. Neither can proceed!',
+        status: 'Deadlock = circular waiting. Everyone is stuck waiting for someone else.',
+        cameraPosition: { x: 12, y: 8, z: 12 },
+        highlight: null
+    },
+    {
+        id: 'detection',
+        title: 'Detecting Deadlocks',
+        description: 'Click "Detect Deadlock" to find cycles in the graph. If there\'s a cycle, the edges turn RED to show the deadlock. The system is stuck!',
+        status: 'Detection finds cycles in the resource allocation graph. Red = deadlock found!',
+        cameraPosition: { x: 12, y: 8, z: 12 },
+        highlight: null
+    },
+    {
+        id: 'complete',
+        title: 'You\'re a Deadlock Expert!',
+        description: 'Now you understand deadlocks! Try the "Detect Deadlock" button to find cycles, or "Banker\'s Algorithm" to check if the system is safe. Click on nodes to learn more!',
+        status: 'Congratulations! Try the buttons to see deadlock detection in action!',
+        cameraPosition: { x: 12, y: 8, z: 12 },
+        highlight: null
+    }
+];
+
+var currentStepIndex = 0;
+var isAutoPlaying = false;
+var autoPlayInterval = null;
+
+function setStatus(text) {
+    var statusText = document.getElementById('status-text');
+    if (statusText) {
+        statusText.textContent = text;
+    }
+}
+
+function updateTourPanel() {
+    var step = TOUR_STEPS[currentStepIndex];
+    
+    document.getElementById('step-number').textContent = 'Step ' + (currentStepIndex + 1);
+    document.getElementById('total-steps').textContent = TOUR_STEPS.length;
+    document.getElementById('tour-title').textContent = step.title;
+    document.getElementById('tour-description').textContent = step.description;
+    
+    setStatus(step.status);
+    
+    var prevBtn = document.getElementById('btn-prev');
+    var nextBtn = document.getElementById('btn-next');
+    
+    prevBtn.disabled = currentStepIndex === 0;
+    
+    if (currentStepIndex === TOUR_STEPS.length - 1) {
+        nextBtn.textContent = 'Restart Tour';
+    } else if (currentStepIndex === 0) {
+        nextBtn.textContent = 'Start Tour';
+    } else {
+        nextBtn.textContent = 'Next';
+    }
+}
+
+function goToStep(index) {
+    if (index < 0 || index >= TOUR_STEPS.length) return;
+    
+    currentStepIndex = index;
+    var step = TOUR_STEPS[currentStepIndex];
+    
+    updateTourPanel();
+    
+    if (step.cameraPosition) {
+        animateCameraTour(step.cameraPosition);
+    }
+}
+
+function animateCameraTour(targetPos) {
+    var startPos = {
+        x: camera.position.x,
+        y: camera.position.y,
+        z: camera.position.z
+    };
+    var duration = 1000;
+    var startTime = Date.now();
+    
+    function animateStep() {
+        var elapsed = Date.now() - startTime;
+        var progress = Math.min(elapsed / duration, 1);
+        var eased = 1 - Math.pow(1 - progress, 3);
+        
+        camera.position.x = startPos.x + (targetPos.x - startPos.x) * eased;
+        camera.position.y = startPos.y + (targetPos.y - startPos.y) * eased;
+        camera.position.z = startPos.z + (targetPos.z - startPos.z) * eased;
+        
+        controls.update();
+        
+        if (progress < 1) {
+            requestAnimationFrame(animateStep);
+        }
+    }
+    
+    animateStep();
+}
+
+function nextStep() {
+    if (currentStepIndex >= TOUR_STEPS.length - 1) {
+        goToStep(0);
+    } else {
+        goToStep(currentStepIndex + 1);
+    }
+}
+
+function previousStep() {
+    if (currentStepIndex > 0) {
+        goToStep(currentStepIndex - 1);
+    }
+}
+
+function toggleAutoPlay() {
+    var autoBtn = document.getElementById('btn-auto');
+    
+    if (isAutoPlaying) {
+        isAutoPlaying = false;
+        if (autoPlayInterval) {
+            clearInterval(autoPlayInterval);
+            autoPlayInterval = null;
+        }
+        autoBtn.textContent = 'Auto Play';
+    } else {
+        isAutoPlaying = true;
+        autoBtn.textContent = 'Stop';
+        
+        autoPlayInterval = setInterval(function() {
+            if (currentStepIndex >= TOUR_STEPS.length - 1) {
+                toggleAutoPlay();
+            } else {
+                nextStep();
+            }
+        }, 5000);
+        
+        if (currentStepIndex === 0) {
+            nextStep();
+        }
+    }
+}
+
+setTimeout(function() {
+    updateTourPanel();
+}, 100);
+
 // Expose functions globally
 window.initScene = initScene;
 window.detectDeadlock = detectDeadlock;
 window.runBankersAlgorithm = runBankersAlgorithm;
 window.resetVisualization = resetVisualization;
 window.resetCamera = resetCamera;
+window.nextStep = nextStep;
+window.previousStep = previousStep;
+window.toggleAutoPlay = toggleAutoPlay;

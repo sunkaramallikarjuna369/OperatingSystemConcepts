@@ -15,6 +15,29 @@
 
         <div id="scene-container"></div>
 
+        <!-- Guided Tour Panel -->
+        <div class="tour-panel" id="tour-panel">
+            <h3>Guided Tour</h3>
+            <div class="tour-step-indicator">
+                <span id="step-number">Step 1</span> of <span id="total-steps">7</span>
+            </div>
+            <div class="tour-content" id="tour-content">
+                <h4 id="tour-title">Welcome!</h4>
+                <p id="tour-description">Click "Start Tour" to learn about CPU Scheduling.</p>
+            </div>
+            <div class="tour-buttons">
+                <button id="btn-prev" class="btn btn-secondary" disabled>Previous</button>
+                <button id="btn-next" class="btn btn-primary">Start Tour</button>
+                <button id="btn-auto" class="btn btn-secondary">Auto Play</button>
+            </div>
+        </div>
+
+        <!-- What's Happening Now - Status Bar -->
+        <div class="status-bar" id="status-bar">
+            <div class="status-icon">💡</div>
+            <div class="status-text" id="status-text">Welcome! Use the Guided Tour to understand CPU scheduling.</div>
+        </div>
+
         <div class="control-panel">
             <h3>Scheduling Controls</h3>
             <div class="control-group">
@@ -99,6 +122,11 @@
             document.getElementById('btn-pause').addEventListener('click', pauseSimulation);
             document.getElementById('btn-step').addEventListener('click', stepSimulation);
             document.getElementById('btn-reset').addEventListener('click', resetSimulation);
+            
+            // Tour button event listeners
+            document.getElementById('btn-prev').addEventListener('click', previousStep);
+            document.getElementById('btn-next').addEventListener('click', nextStep);
+            document.getElementById('btn-auto').addEventListener('click', toggleAutoPlay);
             
             var speedSlider = document.getElementById('speed-slider');
             var speedValue = document.getElementById('speed-value');

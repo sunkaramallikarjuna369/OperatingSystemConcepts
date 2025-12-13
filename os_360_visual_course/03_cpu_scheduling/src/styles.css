@@ -278,3 +278,118 @@ body {
 .btn-primary {
     animation: glow 2s ease-in-out infinite;
 }
+
+/* Tour Panel */
+.tour-panel {
+    position: absolute;
+    top: 100px;
+    right: 20px;
+    width: 350px;
+    padding: 20px;
+    background: rgba(15, 20, 35, 0.95);
+    border: 2px solid #00ffff;
+    border-radius: 15px;
+    backdrop-filter: blur(10px);
+    z-index: 200;
+    box-shadow: 0 0 30px rgba(0, 255, 255, 0.3);
+}
+
+.tour-panel h3 {
+    color: #00ffff;
+    font-size: 1.1rem;
+    margin-bottom: 15px;
+    text-align: center;
+}
+
+.tour-step-indicator {
+    text-align: center;
+    font-size: 0.85rem;
+    color: #88ccff;
+    margin-bottom: 15px;
+    padding: 8px;
+    background: rgba(0, 100, 150, 0.3);
+    border-radius: 8px;
+}
+
+.tour-content {
+    margin-bottom: 20px;
+    padding: 15px;
+    background: rgba(0, 40, 80, 0.5);
+    border-radius: 10px;
+    border-left: 4px solid #00ffff;
+}
+
+.tour-content h4 {
+    color: #00ffff;
+    font-size: 1rem;
+    margin-bottom: 10px;
+}
+
+.tour-content p {
+    font-size: 0.95rem;
+    line-height: 1.7;
+    color: #ffffff;
+}
+
+.tour-buttons {
+    display: flex;
+    gap: 10px;
+}
+
+.tour-buttons .btn {
+    flex: 1;
+    padding: 10px 12px;
+    font-size: 0.85rem;
+}
+
+.tour-buttons .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Status Bar */
+.status-bar {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 15px 30px;
+    background: linear-gradient(180deg, transparent 0%, rgba(15, 20, 35, 0.95) 30%);
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    z-index: 150;
+}
+
+.status-icon {
+    font-size: 1.5rem;
+}
+
+.status-text {
+    font-size: 1.1rem;
+    color: #ffffff;
+    flex: 1;
+    padding: 12px 20px;
+    background: rgba(0, 60, 100, 0.6);
+    border: 1px solid rgba(0, 255, 255, 0.4);
+    border-radius: 10px;
+    box-shadow: 0 0 15px rgba(0, 255, 255, 0.2);
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.7; }
+}
+
+.status-icon {
+    animation: pulse 2s ease-in-out infinite;
+}
+
+/* Adjust control panel and legend positions */
+.control-panel {
+    bottom: 80px;
+}
+
+.legend {
+    bottom: 80px;
+}

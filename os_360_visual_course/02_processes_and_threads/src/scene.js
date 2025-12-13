@@ -687,9 +687,197 @@ function resetCamera() {
     controls.update();
 }
 
+// ============================================
+// GUIDED TOUR SYSTEM
+// ============================================
+
+var TOUR_STEPS = [
+    {
+        id: 'welcome',
+        title: 'Welcome to the City of Processes!',
+        description: 'Imagine your computer as a busy city. Each building represents a PROCESS - a running program. Let\'s explore how they work together!',
+        status: 'This is a city where each building is a running program on your computer.',
+        cameraPosition: { x: 18, y: 12, z: 18 },
+        highlight: null
+    },
+    {
+        id: 'cpu',
+        title: 'The CPU Tower - The City\'s Power Plant',
+        description: 'See that tall glowing tower in the center? That\'s the CPU (Central Processing Unit). It\'s like the city\'s power plant - it gives energy (processing time) to the buildings (programs).',
+        status: 'The CPU is the brain of your computer. It can only work on ONE process at a time.',
+        cameraPosition: { x: 8, y: 6, z: 8 },
+        highlight: 'cpu'
+    },
+    {
+        id: 'processes',
+        title: 'Process Buildings - Your Programs',
+        description: 'Each building is a PROCESS. A process is a program that\'s running - like your web browser, music player, or game. Each has its own memory space (the building\'s rooms).',
+        status: 'Each building is a separate program. They don\'t share rooms (memory) with each other.',
+        cameraPosition: { x: 15, y: 8, z: 15 },
+        highlight: 'process'
+    },
+    {
+        id: 'states',
+        title: 'Process States - Building Colors',
+        description: 'Notice the colored rings around buildings? GREEN = Running (using CPU), YELLOW = Ready (waiting for CPU), ORANGE = Waiting (waiting for something else), GRAY = Terminated (finished).',
+        status: 'Colors show what each process is doing. Only ONE can be green (running) at a time!',
+        cameraPosition: { x: 12, y: 10, z: 12 },
+        highlight: null
+    },
+    {
+        id: 'threads',
+        title: 'Threads - Workers Inside Buildings',
+        description: 'See the small lights moving inside buildings? Those are THREADS - workers inside a process. They share the building\'s rooms (memory) and work together on tasks.',
+        status: 'Threads are like workers in a building. They share the same space and can work together.',
+        cameraPosition: { x: 10, y: 5, z: 10 },
+        highlight: null
+    },
+    {
+        id: 'contextswitch',
+        title: 'Context Switch - Changing Who Uses the CPU',
+        description: 'The CPU can only power one building at a time. A CONTEXT SWITCH is when the CPU stops powering one building and starts powering another. Try the "Context Switch" button!',
+        status: 'Context switching lets multiple programs share the CPU by taking turns very quickly.',
+        cameraPosition: { x: 15, y: 10, z: 15 },
+        highlight: null
+    },
+    {
+        id: 'complete',
+        title: 'You\'re a Process Expert!',
+        description: 'Now you understand: PROCESSES are running programs (buildings), THREADS are workers inside them, and the CPU takes turns powering each one through CONTEXT SWITCHES!',
+        status: 'Congratulations! Click on any building to see its details. Try the buttons to see processes in action!',
+        cameraPosition: { x: 18, y: 12, z: 18 },
+        highlight: null
+    }
+];
+
+var currentStepIndex = 0;
+var isAutoPlaying = false;
+var autoPlayInterval = null;
+
+function setStatus(text) {
+    var statusText = document.getElementById('status-text');
+    if (statusText) {
+        statusText.textContent = text;
+    }
+}
+
+function updateTourPanel() {
+    var step = TOUR_STEPS[currentStepIndex];
+    
+    document.getElementById('step-number').textContent = 'Step ' + (currentStepIndex + 1);
+    document.getElementById('total-steps').textContent = TOUR_STEPS.length;
+    document.getElementById('tour-title').textContent = step.title;
+    document.getElementById('tour-description').textContent = step.description;
+    
+    setStatus(step.status);
+    
+    var prevBtn = document.getElementById('btn-prev');
+    var nextBtn = document.getElementById('btn-next');
+    
+    prevBtn.disabled = currentStepIndex === 0;
+    
+    if (currentStepIndex === TOUR_STEPS.length - 1) {
+        nextBtn.textContent = 'Restart Tour';
+    } else if (currentStepIndex === 0) {
+        nextBtn.textContent = 'Start Tour';
+    } else {
+        nextBtn.textContent = 'Next';
+    }
+}
+
+function goToStep(index) {
+    if (index < 0 || index >= TOUR_STEPS.length) return;
+    
+    currentStepIndex = index;
+    var step = TOUR_STEPS[currentStepIndex];
+    
+    updateTourPanel();
+    
+    if (step.cameraPosition) {
+        animateCamera(step.cameraPosition);
+    }
+}
+
+function animateCamera(targetPos) {
+    var startPos = {
+        x: camera.position.x,
+        y: camera.position.y,
+        z: camera.position.z
+    };
+    var duration = 1000;
+    var startTime = Date.now();
+    
+    function animate() {
+        var elapsed = Date.now() - startTime;
+        var progress = Math.min(elapsed / duration, 1);
+        var eased = 1 - Math.pow(1 - progress, 3);
+        
+        camera.position.x = startPos.x + (targetPos.x - startPos.x) * eased;
+        camera.position.y = startPos.y + (targetPos.y - startPos.y) * eased;
+        camera.position.z = startPos.z + (targetPos.z - startPos.z) * eased;
+        
+        controls.update();
+        
+        if (progress < 1) {
+            requestAnimationFrame(animate);
+        }
+    }
+    
+    animate();
+}
+
+function nextStep() {
+    if (currentStepIndex >= TOUR_STEPS.length - 1) {
+        goToStep(0);
+    } else {
+        goToStep(currentStepIndex + 1);
+    }
+}
+
+function previousStep() {
+    if (currentStepIndex > 0) {
+        goToStep(currentStepIndex - 1);
+    }
+}
+
+function toggleAutoPlay() {
+    var autoBtn = document.getElementById('btn-auto');
+    
+    if (isAutoPlaying) {
+        isAutoPlaying = false;
+        if (autoPlayInterval) {
+            clearInterval(autoPlayInterval);
+            autoPlayInterval = null;
+        }
+        autoBtn.textContent = 'Auto Play';
+    } else {
+        isAutoPlaying = true;
+        autoBtn.textContent = 'Stop';
+        
+        autoPlayInterval = setInterval(function() {
+            if (currentStepIndex >= TOUR_STEPS.length - 1) {
+                toggleAutoPlay();
+            } else {
+                nextStep();
+            }
+        }, 5000);
+        
+        if (currentStepIndex === 0) {
+            nextStep();
+        }
+    }
+}
+
+setTimeout(function() {
+    updateTourPanel();
+}, 100);
+
 // Expose functions globally
 window.initScene = initScene;
 window.simulateContextSwitch = simulateContextSwitch;
 window.simulateFork = simulateFork;
 window.setSimulationSpeed = setSimulationSpeed;
 window.resetCamera = resetCamera;
+window.nextStep = nextStep;
+window.previousStep = previousStep;
+window.toggleAutoPlay = toggleAutoPlay;
