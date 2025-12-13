@@ -37,7 +37,7 @@ let infoPanel;
 /**
  * Initialize the Three.js scene
  */
-function initScene(container){
+function initScene(container) {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(CONFIG.colors.background);
     scene.fog = new THREE.FogExp2(CONFIG.colors.background, 0.015);
@@ -72,6 +72,7 @@ function initScene(container){
     
     window.addEventListener('resize', function() { onWindowResize(container); });
     renderer.domElement.addEventListener('click', onMouseClick);
+    renderer.domElement.addEventListener('mousemove', onMouseMove);
     
     animate();
 }
@@ -118,7 +119,7 @@ function createCriticalSections() {
 /**
  * Create a single critical section
  */
-function createCriticalSection(id, position, maxCount, name){
+function createCriticalSection(id, position, maxCount, name) {
     const group = new THREE.Group();
     group.position.copy(position);
     
@@ -164,7 +165,7 @@ function createCriticalSection(id, position, maxCount, name){
 /**
  * Create a semaphore gate
  */
-function createSemaphore(id, maxCount, localPosition){
+function createSemaphore(id, maxCount, localPosition) {
     const gate = new THREE.Group();
     gate.position.copy(localPosition);
     
@@ -229,7 +230,7 @@ function createWorkers() {
         new THREE.Vector3(0, 0, -10),
     ];
     
-    workerPositions.forEach((pos, index)=> {
+    workerPositions.forEach((pos, index) => {
         const worker = createWorker(index + 1, pos);
         workers.push(worker);
     });
@@ -238,7 +239,7 @@ function createWorkers() {
 /**
  * Create a single worker robot
  */
-function createWorker(id, position){
+function createWorker(id, position) {
     const group = new THREE.Group();
     group.position.copy(position);
     
@@ -308,29 +309,52 @@ function addLighting() {
 /**
  * Create info panel
  */
-function createInfoPanel(container){
+function createInfoPanel(container) {
     infoPanel = document.createElement('div');
     infoPanel.id = 'info-panel';
     infoPanel.style.cssText = `
         position: absolute;
         top: 20px;
         right: 20px;
-        width: 280px;
-        padding: 20px;
-        background: rgba(15, 21, 32, 0.9);
-        border: 1px solid #00ffff;
-        border-radius: 10px;
+        width: 320px;
+        padding: 25px;
+        background: rgba(0, 20, 40, 0.95);
+        border: 2px solid #00ffff;
+        border-radius: 15px;
         color: white;
         font-family: 'Segoe UI', Arial, sans-serif;
         display: none;
+        box-shadow: 0 0 30px rgba(0, 255, 255, 0.3);
+        z-index: 1000;
     `;
     container.appendChild(infoPanel);
+    // Create hover tooltip
+    var hoverTooltip = document.createElement('div');
+    hoverTooltip.id = 'hover-tooltip';
+    hoverTooltip.style.cssText = `
+        position: absolute;
+        padding: 10px 15px;
+        background: rgba(0, 40, 60, 0.95);
+        border: 1px solid #00ffff;
+        border-radius: 8px;
+        color: #00ffff;
+        font-family: 'Segoe UI', Arial, sans-serif;
+        font-size: 14px;
+        pointer-events: none;
+        display: none;
+        z-index: 999;
+        white-space: nowrap;
+        box-shadow: 0 0 15px rgba(0, 255, 255, 0.2);
+    `;
+    container.appendChild(hoverTooltip);
+    window.hoverTooltip = hoverTooltip;
+
 }
 
 /**
  * Show semaphore info
  */
-function showSemaphoreInfo(semaphore){
+function showSemaphoreInfo(semaphore) {
     const statusColor = semaphore.count > 0 ? '#00ff88' : '#ff4444';
     infoPanel.innerHTML = `
         <h3 style="color: #00ffff; margin: 0 0 15px 0;">Semaphore: ${semaphore.id}</h3>
@@ -349,7 +373,7 @@ function showSemaphoreInfo(semaphore){
 /**
  * Handle mouse click
  */
-function onMouseClick(event){
+function onMouseClick(event) {
     const rect = renderer.domElement.getBoundingClientRect();
     const mouse = new THREE.Vector2(
         ((event.clientX - rect.left) / rect.width) * 2 - 1,
@@ -361,13 +385,13 @@ function onMouseClick(event){
     
     const intersects = raycaster.intersectObjects(scene.children, true);
     
-    for (const intersect of intersects){
+    for (const intersect of intersects) {
         let obj = intersect.object;
-        while (obj.parent && !obj.userData.type){
+        while (obj.parent && !obj.userData.type) {
             obj = obj.parent;
         }
         
-        if (obj.userData.type === 'semaphore'){
+        if (obj.userData.type === 'semaphore') {
             const sem = semaphores.find(s => s.id === obj.userData.id);
             if (sem) showSemaphoreInfo(sem);
             return;
@@ -378,7 +402,7 @@ function onMouseClick(event){
 /**
  * Handle window resize
  */
-function onWindowResize(container){
+function onWindowResize(container) {
     camera.aspect = container.clientWidth / container.clientHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(container.clientWidth, container.clientHeight);
@@ -387,8 +411,8 @@ function onWindowResize(container){
 /**
  * Semaphore wait (P) operation
  */
-function semaphoreWait(semaphore, worker){
-    if (semaphore.count > 0){
+function semaphoreWait(semaphore, worker) {
+    if (semaphore.count > 0) {
         semaphore.count--;
         updateSemaphoreVisual(semaphore);
         return true;
@@ -402,9 +426,9 @@ function semaphoreWait(semaphore, worker){
 /**
  * Semaphore signal (V) operation
  */
-function semaphoreSignal(semaphore){
-    if (semaphore.waitingQueue.length > 0){
-        const nextWorker = semaphore.waitingQueue.shift()!;
+function semaphoreSignal(semaphore) {
+    if (semaphore.waitingQueue.length > 0) {
+        const nextWorker = semaphore.waitingQueue.shift();
         nextWorker.state = 'moving';
     } else {
         semaphore.count++;
@@ -415,7 +439,7 @@ function semaphoreSignal(semaphore){
 /**
  * Update semaphore visual
  */
-function updateSemaphoreVisual(semaphore){
+function updateSemaphoreVisual(semaphore) {
     const color = semaphore.count > 0 ? CONFIG.colors.available : CONFIG.colors.blocked;
     (semaphore.counter.material).color.setHex(color);
 }
@@ -423,6 +447,94 @@ function updateSemaphoreVisual(semaphore){
 /**
  * Animation loop
  */
+
+
+/**
+ * Handle mouse move for hover effects
+ */
+function onMouseMove(event) {
+    var rect = renderer.domElement.getBoundingClientRect();
+    var mouse = new THREE.Vector2(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1
+    );
+    
+    var raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(mouse, camera);
+    
+    var intersects = raycaster.intersectObjects(scene.children, true);
+    
+    // Reset all highlights
+    scene.traverse(function(obj) {
+        if (obj.userData && obj.userData.originalEmissive !== undefined) {
+            if (obj.material && obj.material.emissiveIntensity !== undefined) {
+                obj.material.emissiveIntensity = obj.userData.originalEmissive;
+            }
+        }
+    });
+    
+    var tooltip = window.hoverTooltip;
+    if (!tooltip) return;
+    
+    if (intersects.length > 0) {
+        var object = intersects[0].object;
+        var userData = object.userData;
+        
+        // Find parent with userData if current object doesn't have it
+        var current = object;
+        while (current && (!current.userData || !current.userData.type)) {
+            current = current.parent;
+        }
+        if (current && current.userData && current.userData.type) {
+            userData = current.userData;
+            object = current;
+        }
+        
+        if (userData && userData.type) {
+            // Store original emissive and highlight
+            if (object.material && object.material.emissiveIntensity !== undefined) {
+                if (object.userData.originalEmissive === undefined) {
+                    object.userData.originalEmissive = object.material.emissiveIntensity;
+                }
+                object.material.emissiveIntensity = 0.8;
+            }
+            
+            // Show tooltip
+            var tooltipText = '';
+            if (userData.type === 'kernel') {
+                tooltipText = 'Click to learn about the Kernel';
+            } else if (userData.type === 'process') {
+                tooltipText = 'Click: ' + (userData.name || 'Process');
+            } else if (userData.type === 'hardware') {
+                tooltipText = 'Click: ' + (userData.name || 'Hardware');
+            } else if (userData.type === 'protectionRing') {
+                tooltipText = 'Click: ' + (userData.name || 'Protection Ring');
+            } else if (userData.type === 'cpu') {
+                tooltipText = 'Click: CPU Tower';
+            } else if (userData.type === 'resource') {
+                tooltipText = 'Click: ' + (userData.id || 'Resource');
+            } else if (userData.name) {
+                tooltipText = 'Click: ' + userData.name;
+            } else {
+                tooltipText = 'Click for details';
+            }
+            
+            tooltip.textContent = tooltipText;
+            tooltip.style.display = 'block';
+            tooltip.style.left = (event.clientX + 15) + 'px';
+            tooltip.style.top = (event.clientY + 15) + 'px';
+            
+            renderer.domElement.style.cursor = 'pointer';
+        } else {
+            tooltip.style.display = 'none';
+            renderer.domElement.style.cursor = 'grab';
+        }
+    } else {
+        tooltip.style.display = 'none';
+        renderer.domElement.style.cursor = 'grab';
+    }
+}
+
 function animate() {
     requestAnimationFrame(animate);
     
@@ -433,7 +545,7 @@ function animate() {
     
     // Animate workers
     workers.forEach(worker => {
-        if (worker.state === 'waiting'){
+        if (worker.state === 'waiting') {
             // Pulse effect for waiting workers
             const scale = 1 + Math.sin(time * 3) * 0.1;
             worker.mesh.scale.set(scale, scale, scale);
@@ -443,7 +555,7 @@ function animate() {
     // Animate semaphore gates
     semaphores.forEach(sem => {
         const bar = sem.gate.children[3];
-        if (bar && sem.count > 0){
+        if (bar && sem.count > 0) {
             bar.rotation.z = Math.sin(time * 2) * 0.1;
         }
     });
@@ -460,7 +572,7 @@ function pauseSimulation() {
     isRunning = false;
 }
 
-function setSimulationSpeed(speed){
+function setSimulationSpeed(speed) {
     simulationSpeed = speed;
 }
 

@@ -36,7 +36,7 @@ let infoPanel;
 /**
  * Initialize the Three.js scene
  */
-function initScene(container){
+function initScene(container) {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(CONFIG.colors.background);
     
@@ -65,6 +65,7 @@ function initScene(container){
     
     window.addEventListener('resize', function() { onWindowResize(container); });
     renderer.domElement.addEventListener('click', onMouseClick);
+    renderer.domElement.addEventListener('mousemove', onMouseMove);
     
     animate();
 }
@@ -81,7 +82,7 @@ function createDataCenter() {
 /**
  * Create a physical host
  */
-function createHost(id, name, x, z){
+function createHost(id, name, x, z) {
     const group = new THREE.Group();
     group.position.set(x, 0, z);
     
@@ -133,7 +134,7 @@ function createHost(id, name, x, z){
     hosts.push(host);
     
     // Add initial VMs and containers
-    if (id === 'host-1'){
+    if (id === 'host-1') {
         createVM(host, 'vm-1', 'VM-1', -1.5, 3);
         createVM(host, 'vm-2', 'VM-2', 1.5, 3);
         createContainer(host, 'container-1', 'nginx', -1.5, 6);
@@ -149,7 +150,7 @@ function createHost(id, name, x, z){
 /**
  * Create a virtual machine
  */
-function createVM(host, id, name, localX, localY){
+function createVM(host, id, name, localX, localY) {
     const vmGeometry = new THREE.BoxGeometry(2, 1.5, 2);
     const vmMaterial = new THREE.MeshStandardMaterial({
         color: CONFIG.colors.vm,
@@ -189,7 +190,7 @@ function createVM(host, id, name, localX, localY){
 /**
  * Create a container
  */
-function createContainer(host, id, image, localX, localY){
+function createContainer(host, id, image, localX, localY) {
     const containerGeometry = new THREE.BoxGeometry(1, 0.8, 1);
     const containerMaterial = new THREE.MeshStandardMaterial({
         color: CONFIG.colors.container,
@@ -232,23 +233,46 @@ function addLighting() {
 /**
  * Create info panel
  */
-function createInfoPanel(container){
+function createInfoPanel(container) {
     infoPanel = document.createElement('div');
     infoPanel.id = 'info-panel';
     infoPanel.style.cssText = `
         position: absolute;
-        top: 100px;
+        top: 20px;
         right: 20px;
-        width: 280px;
-        padding: 20px;
-        background: rgba(8, 8, 18, 0.9);
-        border: 1px solid #aa44ff;
-        border-radius: 10px;
+        width: 320px;
+        padding: 25px;
+        background: rgba(0, 20, 40, 0.95);
+        border: 2px solid #00ffff;
+        border-radius: 15px;
         color: white;
         font-family: 'Segoe UI', Arial, sans-serif;
         display: none;
+        box-shadow: 0 0 30px rgba(0, 255, 255, 0.3);
+        z-index: 1000;
     `;
     container.appendChild(infoPanel);
+    // Create hover tooltip
+    var hoverTooltip = document.createElement('div');
+    hoverTooltip.id = 'hover-tooltip';
+    hoverTooltip.style.cssText = `
+        position: absolute;
+        padding: 10px 15px;
+        background: rgba(0, 40, 60, 0.95);
+        border: 1px solid #00ffff;
+        border-radius: 8px;
+        color: #00ffff;
+        font-family: 'Segoe UI', Arial, sans-serif;
+        font-size: 14px;
+        pointer-events: none;
+        display: none;
+        z-index: 999;
+        white-space: nowrap;
+        box-shadow: 0 0 15px rgba(0, 255, 255, 0.2);
+    `;
+    container.appendChild(hoverTooltip);
+    window.hoverTooltip = hoverTooltip;
+
 }
 
 /**
@@ -273,7 +297,7 @@ function toggleViewMode() {
 /**
  * Show host info
  */
-function showHostInfo(host){
+function showHostInfo(host) {
     infoPanel.innerHTML = `
         <h4 style="color: #aa44ff; margin: 0 0 15px 0;">${host.name}</h4>
         <div style="line-height: 1.8;">
@@ -292,7 +316,7 @@ function showHostInfo(host){
 /**
  * Show VM info
  */
-function showVMInfo(vm){
+function showVMInfo(vm) {
     infoPanel.innerHTML = `
         <h4 style="color: #4488ff; margin: 0 0 15px 0;">${vm.name}</h4>
         <div style="line-height: 1.8;">
@@ -311,7 +335,7 @@ function showVMInfo(vm){
 /**
  * Show container info
  */
-function showContainerInfo(container){
+function showContainerInfo(container) {
     infoPanel.innerHTML = `
         <h4 style="color: #00ff88; margin: 0 0 15px 0;">${container.name}</h4>
         <div style="line-height: 1.8;">
@@ -330,7 +354,7 @@ function showContainerInfo(container){
 /**
  * Handle mouse click
  */
-function onMouseClick(event){
+function onMouseClick(event) {
     const rect = renderer.domElement.getBoundingClientRect();
     const mouse = new THREE.Vector2(
         ((event.clientX - rect.left) / rect.width) * 2 - 1,
@@ -350,19 +374,19 @@ function onMouseClick(event){
     
     const intersects = raycaster.intersectObjects(clickables, true);
     
-    if (intersects.length > 0){
+    if (intersects.length > 0) {
         let obj = intersects[0].object;
         
         // Walk up to find userData
-        while (obj && !obj.userData.type && obj.parent){
+        while (obj && !obj.userData.type && obj.parent) {
             obj = obj.parent;
         }
         
-        if (obj.userData.type === 'vm'){
+        if (obj.userData.type === 'vm') {
             showVMInfo(obj.userData.vm);
-        } else if (obj.userData.type === 'container'){
+        } else if (obj.userData.type === 'container') {
             showContainerInfo(obj.userData.container);
-        } else if (obj.userData.host){
+        } else if (obj.userData.host) {
             showHostInfo(obj.userData.host);
         }
     }
@@ -371,7 +395,7 @@ function onMouseClick(event){
 /**
  * Handle window resize
  */
-function onWindowResize(container){
+function onWindowResize(container) {
     camera.aspect = container.clientWidth / container.clientHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(container.clientWidth, container.clientHeight);
@@ -380,6 +404,94 @@ function onWindowResize(container){
 /**
  * Animation loop
  */
+
+
+/**
+ * Handle mouse move for hover effects
+ */
+function onMouseMove(event) {
+    var rect = renderer.domElement.getBoundingClientRect();
+    var mouse = new THREE.Vector2(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1
+    );
+    
+    var raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(mouse, camera);
+    
+    var intersects = raycaster.intersectObjects(scene.children, true);
+    
+    // Reset all highlights
+    scene.traverse(function(obj) {
+        if (obj.userData && obj.userData.originalEmissive !== undefined) {
+            if (obj.material && obj.material.emissiveIntensity !== undefined) {
+                obj.material.emissiveIntensity = obj.userData.originalEmissive;
+            }
+        }
+    });
+    
+    var tooltip = window.hoverTooltip;
+    if (!tooltip) return;
+    
+    if (intersects.length > 0) {
+        var object = intersects[0].object;
+        var userData = object.userData;
+        
+        // Find parent with userData if current object doesn't have it
+        var current = object;
+        while (current && (!current.userData || !current.userData.type)) {
+            current = current.parent;
+        }
+        if (current && current.userData && current.userData.type) {
+            userData = current.userData;
+            object = current;
+        }
+        
+        if (userData && userData.type) {
+            // Store original emissive and highlight
+            if (object.material && object.material.emissiveIntensity !== undefined) {
+                if (object.userData.originalEmissive === undefined) {
+                    object.userData.originalEmissive = object.material.emissiveIntensity;
+                }
+                object.material.emissiveIntensity = 0.8;
+            }
+            
+            // Show tooltip
+            var tooltipText = '';
+            if (userData.type === 'kernel') {
+                tooltipText = 'Click to learn about the Kernel';
+            } else if (userData.type === 'process') {
+                tooltipText = 'Click: ' + (userData.name || 'Process');
+            } else if (userData.type === 'hardware') {
+                tooltipText = 'Click: ' + (userData.name || 'Hardware');
+            } else if (userData.type === 'protectionRing') {
+                tooltipText = 'Click: ' + (userData.name || 'Protection Ring');
+            } else if (userData.type === 'cpu') {
+                tooltipText = 'Click: CPU Tower';
+            } else if (userData.type === 'resource') {
+                tooltipText = 'Click: ' + (userData.id || 'Resource');
+            } else if (userData.name) {
+                tooltipText = 'Click: ' + userData.name;
+            } else {
+                tooltipText = 'Click for details';
+            }
+            
+            tooltip.textContent = tooltipText;
+            tooltip.style.display = 'block';
+            tooltip.style.left = (event.clientX + 15) + 'px';
+            tooltip.style.top = (event.clientY + 15) + 'px';
+            
+            renderer.domElement.style.cursor = 'pointer';
+        } else {
+            tooltip.style.display = 'none';
+            renderer.domElement.style.cursor = 'grab';
+        }
+    } else {
+        tooltip.style.display = 'none';
+        renderer.domElement.style.cursor = 'grab';
+    }
+}
+
 function animate() {
     requestAnimationFrame(animate);
     
@@ -387,7 +499,7 @@ function animate() {
     
     // Gentle floating animation for containers
     hosts.forEach(host => {
-        host.containers.forEach((container, i)=> {
+        host.containers.forEach((container, i) => {
             container.mesh.position.y += Math.sin(time * 2 + i) * 0.001;
         });
     });

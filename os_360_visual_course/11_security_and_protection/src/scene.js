@@ -33,7 +33,7 @@ let infoPanel;
 /**
  * Initialize the Three.js scene
  */
-function initScene(container){
+function initScene(container) {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(CONFIG.colors.background);
     
@@ -64,6 +64,7 @@ function initScene(container){
     
     window.addEventListener('resize', function() { onWindowResize(container); });
     renderer.domElement.addEventListener('click', onMouseClick);
+    renderer.domElement.addEventListener('mousemove', onMouseMove);
     
     animate();
 }
@@ -75,7 +76,7 @@ function createProtectionRings() {
     const ringColors = [CONFIG.colors.kernel, CONFIG.colors.system, CONFIG.colors.user];
     const ringNames = ['Kernel', 'System', 'User'];
     
-    CONFIG.ringRadii.forEach((radius, i)=> {
+    CONFIG.ringRadii.forEach((radius, i) => {
         // Ring wall
         const geometry = new THREE.TorusGeometry(radius, 0.2, 16, 64);
         const material = new THREE.MeshStandardMaterial({
@@ -130,18 +131,18 @@ function createEntities() {
 /**
  * Create a single entity
  */
-function createEntity(id, name, type, ring, angle, yOffset, permissions){
+function createEntity(id, name, type, ring, angle, yOffset, permissions) {
     const radius = ring === 0 ? 0 : CONFIG.ringRadii[ring] - 1.5;
     const x = Math.cos(angle) * radius;
     const z = Math.sin(angle) * radius;
     
     let geometry;
-    let color: number;
+    let color;
     
-    if (type === 'user'){
+    if (type === 'user') {
         geometry = new THREE.ConeGeometry(0.4, 0.8, 8);
         color = CONFIG.colors.user;
-    } else if (type === 'process'){
+    } else if (type === 'process') {
         geometry = new THREE.BoxGeometry(0.6, 0.6, 0.6);
         color = CONFIG.colors.system;
     } else {
@@ -174,22 +175,22 @@ function createEntity(id, name, type, ring, angle, yOffset, permissions){
 function createPermissionEdges() {
     // Alice can access user file
     createPermissionLine(
-        entities.find(e => e.id === 'user_alice')!,
-        entities.find(e => e.id === 'user_file')!,
+        entities.find(e => e.id === 'user_alice'),
+        entities.find(e => e.id === 'user_file'),
         true
     );
     
     // Bob can read user file
     createPermissionLine(
-        entities.find(e => e.id === 'user_bob')!,
-        entities.find(e => e.id === 'user_file')!,
+        entities.find(e => e.id === 'user_bob'),
+        entities.find(e => e.id === 'user_file'),
         true
     );
     
     // System service can access device driver
     createPermissionLine(
-        entities.find(e => e.id === 'sys_service')!,
-        entities.find(e => e.id === 'device_driver')!,
+        entities.find(e => e.id === 'sys_service'),
+        entities.find(e => e.id === 'device_driver'),
         true
     );
 }
@@ -197,7 +198,7 @@ function createPermissionEdges() {
 /**
  * Create a permission line between entities
  */
-function createPermissionLine(from, to, granted){
+function createPermissionLine(from, to, granted) {
     const points = [
         from.mesh.position.clone(),
         to.mesh.position.clone(),
@@ -235,29 +236,52 @@ function addLighting() {
 /**
  * Create info panel
  */
-function createInfoPanel(container){
+function createInfoPanel(container) {
     infoPanel = document.createElement('div');
     infoPanel.id = 'info-panel';
     infoPanel.style.cssText = `
         position: absolute;
-        top: 100px;
+        top: 20px;
         right: 20px;
-        width: 280px;
-        padding: 20px;
-        background: rgba(10, 5, 21, 0.9);
-        border: 1px solid #ff4444;
-        border-radius: 10px;
+        width: 320px;
+        padding: 25px;
+        background: rgba(0, 20, 40, 0.95);
+        border: 2px solid #00ffff;
+        border-radius: 15px;
         color: white;
         font-family: 'Segoe UI', Arial, sans-serif;
         display: none;
+        box-shadow: 0 0 30px rgba(0, 255, 255, 0.3);
+        z-index: 1000;
     `;
     container.appendChild(infoPanel);
+    // Create hover tooltip
+    var hoverTooltip = document.createElement('div');
+    hoverTooltip.id = 'hover-tooltip';
+    hoverTooltip.style.cssText = `
+        position: absolute;
+        padding: 10px 15px;
+        background: rgba(0, 40, 60, 0.95);
+        border: 1px solid #00ffff;
+        border-radius: 8px;
+        color: #00ffff;
+        font-family: 'Segoe UI', Arial, sans-serif;
+        font-size: 14px;
+        pointer-events: none;
+        display: none;
+        z-index: 999;
+        white-space: nowrap;
+        box-shadow: 0 0 15px rgba(0, 255, 255, 0.2);
+    `;
+    container.appendChild(hoverTooltip);
+    window.hoverTooltip = hoverTooltip;
+
 }
 
 /**
  * Simulate access attempt
  */
-function simulateAccess(fromId, toId){
+function simulateAccess(fromId, toId) {
     const from = entities.find(e => e.id === fromId);
     const to = entities.find(e => e.id === toId);
     
@@ -284,7 +308,7 @@ function simulateAccess(fromId, toId){
         granted ? CONFIG.colors.granted : CONFIG.colors.denied
     );
     
-    setTimeout(()=> {
+    setTimeout(() => {
         scene.remove(line);
         (to.mesh.material).emissiveIntensity = originalEmissive;
         (to.mesh.material).emissive.setHex(CONFIG.colors.resource);
@@ -296,7 +320,7 @@ function simulateAccess(fromId, toId){
 /**
  * Show access result
  */
-function showAccessResult(from, to, granted){
+function showAccessResult(from, to, granted) {
     infoPanel.innerHTML = `
         <h4 style="color: ${granted ? '#00ff00' : '#ff4444'}; margin: 0 0 15px 0;">
             Access ${granted ? 'Granted' : 'Denied'}
@@ -319,7 +343,7 @@ function showAccessResult(from, to, granted){
 /**
  * Handle mouse click
  */
-function onMouseClick(event){
+function onMouseClick(event) {
     const rect = renderer.domElement.getBoundingClientRect();
     const mouse = new THREE.Vector2(
         ((event.clientX - rect.left) / rect.width) * 2 - 1,
@@ -332,7 +356,7 @@ function onMouseClick(event){
     const meshes = entities.map(e => e.mesh);
     const intersects = raycaster.intersectObjects(meshes);
     
-    if (intersects.length > 0){
+    if (intersects.length > 0) {
         const entity = intersects[0].object.userData.entity;
         showEntityInfo(entity);
     }
@@ -341,7 +365,7 @@ function onMouseClick(event){
 /**
  * Show entity info
  */
-function showEntityInfo(entity){
+function showEntityInfo(entity) {
     const ringNames = ['Kernel', 'System', 'User'];
     
     infoPanel.innerHTML = `
@@ -358,7 +382,7 @@ function showEntityInfo(entity){
 /**
  * Handle window resize
  */
-function onWindowResize(container){
+function onWindowResize(container) {
     camera.aspect = container.clientWidth / container.clientHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(container.clientWidth, container.clientHeight);
@@ -367,6 +391,94 @@ function onWindowResize(container){
 /**
  * Animation loop
  */
+
+
+/**
+ * Handle mouse move for hover effects
+ */
+function onMouseMove(event) {
+    var rect = renderer.domElement.getBoundingClientRect();
+    var mouse = new THREE.Vector2(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1
+    );
+    
+    var raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(mouse, camera);
+    
+    var intersects = raycaster.intersectObjects(scene.children, true);
+    
+    // Reset all highlights
+    scene.traverse(function(obj) {
+        if (obj.userData && obj.userData.originalEmissive !== undefined) {
+            if (obj.material && obj.material.emissiveIntensity !== undefined) {
+                obj.material.emissiveIntensity = obj.userData.originalEmissive;
+            }
+        }
+    });
+    
+    var tooltip = window.hoverTooltip;
+    if (!tooltip) return;
+    
+    if (intersects.length > 0) {
+        var object = intersects[0].object;
+        var userData = object.userData;
+        
+        // Find parent with userData if current object doesn't have it
+        var current = object;
+        while (current && (!current.userData || !current.userData.type)) {
+            current = current.parent;
+        }
+        if (current && current.userData && current.userData.type) {
+            userData = current.userData;
+            object = current;
+        }
+        
+        if (userData && userData.type) {
+            // Store original emissive and highlight
+            if (object.material && object.material.emissiveIntensity !== undefined) {
+                if (object.userData.originalEmissive === undefined) {
+                    object.userData.originalEmissive = object.material.emissiveIntensity;
+                }
+                object.material.emissiveIntensity = 0.8;
+            }
+            
+            // Show tooltip
+            var tooltipText = '';
+            if (userData.type === 'kernel') {
+                tooltipText = 'Click to learn about the Kernel';
+            } else if (userData.type === 'process') {
+                tooltipText = 'Click: ' + (userData.name || 'Process');
+            } else if (userData.type === 'hardware') {
+                tooltipText = 'Click: ' + (userData.name || 'Hardware');
+            } else if (userData.type === 'protectionRing') {
+                tooltipText = 'Click: ' + (userData.name || 'Protection Ring');
+            } else if (userData.type === 'cpu') {
+                tooltipText = 'Click: CPU Tower';
+            } else if (userData.type === 'resource') {
+                tooltipText = 'Click: ' + (userData.id || 'Resource');
+            } else if (userData.name) {
+                tooltipText = 'Click: ' + userData.name;
+            } else {
+                tooltipText = 'Click for details';
+            }
+            
+            tooltip.textContent = tooltipText;
+            tooltip.style.display = 'block';
+            tooltip.style.left = (event.clientX + 15) + 'px';
+            tooltip.style.top = (event.clientY + 15) + 'px';
+            
+            renderer.domElement.style.cursor = 'pointer';
+        } else {
+            tooltip.style.display = 'none';
+            renderer.domElement.style.cursor = 'grab';
+        }
+    } else {
+        tooltip.style.display = 'none';
+        renderer.domElement.style.cursor = 'grab';
+    }
+}
+
 function animate() {
     requestAnimationFrame(animate);
     

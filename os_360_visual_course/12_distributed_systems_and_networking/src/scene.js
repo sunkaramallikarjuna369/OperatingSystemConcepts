@@ -33,7 +33,7 @@ let infoPanel;
 /**
  * Initialize the Three.js scene
  */
-function initScene(container){
+function initScene(container) {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(CONFIG.colors.background);
     
@@ -63,6 +63,7 @@ function initScene(container){
     
     window.addEventListener('resize', function() { onWindowResize(container); });
     renderer.domElement.addEventListener('click', onMouseClick);
+    renderer.domElement.addEventListener('mousemove', onMouseMove);
     
     animate();
 }
@@ -80,7 +81,7 @@ function createNetwork() {
         { x: -8, z: 0, name: 'Server-5', isLeader: false },
     ];
     
-    serverPositions.forEach((pos, i)=> {
+    serverPositions.forEach((pos, i) => {
         createNode(`server-${i + 1}`, pos.name, 'server', pos.x, pos.z, pos.isLeader);
     });
     
@@ -91,7 +92,7 @@ function createNetwork() {
         { x: -10, z: -6, name: 'Client-C' },
     ];
     
-    clientPositions.forEach((pos, i)=> {
+    clientPositions.forEach((pos, i) => {
         createNode(`client-${i + 1}`, pos.name, 'client', pos.x, pos.z, false);
     });
     
@@ -110,7 +111,7 @@ function createNetwork() {
 /**
  * Create a network node
  */
-function createNode(id, name, type, x, z, isLeader){
+function createNode(id, name, type, x, z, isLeader) {
     const radius = type === 'server' ? 1 : 0.6;
     const color = isLeader ? CONFIG.colors.leader : (type === 'server' ? CONFIG.colors.server : CONFIG.colors.client);
     
@@ -128,7 +129,7 @@ function createNode(id, name, type, x, z, isLeader){
     scene.add(mesh);
     
     // Add leader crown
-    if (isLeader){
+    if (isLeader) {
         const crownGeometry = new THREE.TorusGeometry(1.3, 0.1, 8, 32);
         const crownMaterial = new THREE.MeshBasicMaterial({
             color: CONFIG.colors.leader,
@@ -160,7 +161,7 @@ function createNode(id, name, type, x, z, isLeader){
 /**
  * Create a network link between nodes
  */
-function createLink(fromId, toId){
+function createLink(fromId, toId) {
     const from = nodes.get(fromId);
     const to = nodes.get(toId);
     
@@ -190,7 +191,7 @@ function createStarfield() {
     const starCount = 1000;
     const positions = new Float32Array(starCount * 3);
     
-    for (let i = 0; i < starCount * 3; i += 3){
+    for (let i = 0; i < starCount * 3; i += 3) {
         positions[i] = (Math.random() - 0.5) * 200;
         positions[i + 1] = (Math.random() - 0.5) * 200;
         positions[i + 2] = (Math.random() - 0.5) * 200;
@@ -224,29 +225,52 @@ function addLighting() {
 /**
  * Create info panel
  */
-function createInfoPanel(container){
+function createInfoPanel(container) {
     infoPanel = document.createElement('div');
     infoPanel.id = 'info-panel';
     infoPanel.style.cssText = `
         position: absolute;
-        top: 100px;
+        top: 20px;
         right: 20px;
-        width: 250px;
-        padding: 20px;
-        background: rgba(5, 5, 16, 0.9);
-        border: 1px solid #4488ff;
-        border-radius: 10px;
+        width: 320px;
+        padding: 25px;
+        background: rgba(0, 20, 40, 0.95);
+        border: 2px solid #00ffff;
+        border-radius: 15px;
         color: white;
         font-family: 'Segoe UI', Arial, sans-serif;
         display: none;
+        box-shadow: 0 0 30px rgba(0, 255, 255, 0.3);
+        z-index: 1000;
     `;
     container.appendChild(infoPanel);
+    // Create hover tooltip
+    var hoverTooltip = document.createElement('div');
+    hoverTooltip.id = 'hover-tooltip';
+    hoverTooltip.style.cssText = `
+        position: absolute;
+        padding: 10px 15px;
+        background: rgba(0, 40, 60, 0.95);
+        border: 1px solid #00ffff;
+        border-radius: 8px;
+        color: #00ffff;
+        font-family: 'Segoe UI', Arial, sans-serif;
+        font-size: 14px;
+        pointer-events: none;
+        display: none;
+        z-index: 999;
+        white-space: nowrap;
+        box-shadow: 0 0 15px rgba(0, 255, 255, 0.2);
+    `;
+    container.appendChild(hoverTooltip);
+    window.hoverTooltip = hoverTooltip;
+
 }
 
 /**
  * Send a message between nodes
  */
-function sendMessage(fromId, toId){
+function sendMessage(fromId, toId) {
     const from = nodes.get(fromId);
     const to = nodes.get(toId);
     
@@ -279,7 +303,7 @@ function sendMessage(fromId, toId){
 /**
  * Fail a node
  */
-function failNode(nodeId){
+function failNode(nodeId) {
     const node = nodes.get(nodeId);
     if (!node) return;
     
@@ -289,16 +313,16 @@ function failNode(nodeId){
     (node.mesh.material).emissiveIntensity = 0.1;
     
     // If leader failed, trigger election
-    if (node.isLeader){
+    if (node.isLeader) {
         node.isLeader = false;
-        setTimeout(()=> electLeader(), 1000);
+        setTimeout(() => electLeader(), 1000);
     }
 }
 
 /**
  * Recover a node
  */
-function recoverNode(nodeId){
+function recoverNode(nodeId) {
     const node = nodes.get(nodeId);
     if (!node) return;
     
@@ -314,8 +338,8 @@ function recoverNode(nodeId){
  */
 function electLeader() {
     // Simple election: first alive server becomes leader
-    for (const [id, node] of nodes){
-        if (node.type === 'server' && node.isAlive && !node.isLeader){
+    for (const [id, node] of nodes) {
+        if (node.type === 'server' && node.isAlive && !node.isLeader) {
             node.isLeader = true;
             (node.mesh.material).color.setHex(CONFIG.colors.leader);
             (node.mesh.material).emissive.setHex(CONFIG.colors.leader);
@@ -341,7 +365,7 @@ function electLeader() {
 /**
  * Show info
  */
-function showInfo(title, message){
+function showInfo(title, message) {
     infoPanel.innerHTML = `
         <h4 style="color: #4488ff; margin: 0 0 15px 0;">${title}</h4>
         <p style="line-height: 1.6;">${message}</p>
@@ -352,7 +376,7 @@ function showInfo(title, message){
 /**
  * Show node info
  */
-function showNodeInfo(node){
+function showNodeInfo(node) {
     const status = node.isAlive ? 'Online' : 'Offline';
     const statusColor = node.isAlive ? '#00ff88' : '#ff4444';
     
@@ -372,7 +396,7 @@ function showNodeInfo(node){
 /**
  * Handle mouse click
  */
-function onMouseClick(event){
+function onMouseClick(event) {
     const rect = renderer.domElement.getBoundingClientRect();
     const mouse = new THREE.Vector2(
         ((event.clientX - rect.left) / rect.width) * 2 - 1,
@@ -385,7 +409,7 @@ function onMouseClick(event){
     const meshes = Array.from(nodes.values()).map(n => n.mesh);
     const intersects = raycaster.intersectObjects(meshes);
     
-    if (intersects.length > 0){
+    if (intersects.length > 0) {
         const node = intersects[0].object.userData.node;
         showNodeInfo(node);
     }
@@ -394,7 +418,7 @@ function onMouseClick(event){
 /**
  * Handle window resize
  */
-function onWindowResize(container){
+function onWindowResize(container) {
     camera.aspect = container.clientWidth / container.clientHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(container.clientWidth, container.clientHeight);
@@ -403,28 +427,116 @@ function onWindowResize(container){
 /**
  * Animation loop
  */
+
+
+/**
+ * Handle mouse move for hover effects
+ */
+function onMouseMove(event) {
+    var rect = renderer.domElement.getBoundingClientRect();
+    var mouse = new THREE.Vector2(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1
+    );
+    
+    var raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(mouse, camera);
+    
+    var intersects = raycaster.intersectObjects(scene.children, true);
+    
+    // Reset all highlights
+    scene.traverse(function(obj) {
+        if (obj.userData && obj.userData.originalEmissive !== undefined) {
+            if (obj.material && obj.material.emissiveIntensity !== undefined) {
+                obj.material.emissiveIntensity = obj.userData.originalEmissive;
+            }
+        }
+    });
+    
+    var tooltip = window.hoverTooltip;
+    if (!tooltip) return;
+    
+    if (intersects.length > 0) {
+        var object = intersects[0].object;
+        var userData = object.userData;
+        
+        // Find parent with userData if current object doesn't have it
+        var current = object;
+        while (current && (!current.userData || !current.userData.type)) {
+            current = current.parent;
+        }
+        if (current && current.userData && current.userData.type) {
+            userData = current.userData;
+            object = current;
+        }
+        
+        if (userData && userData.type) {
+            // Store original emissive and highlight
+            if (object.material && object.material.emissiveIntensity !== undefined) {
+                if (object.userData.originalEmissive === undefined) {
+                    object.userData.originalEmissive = object.material.emissiveIntensity;
+                }
+                object.material.emissiveIntensity = 0.8;
+            }
+            
+            // Show tooltip
+            var tooltipText = '';
+            if (userData.type === 'kernel') {
+                tooltipText = 'Click to learn about the Kernel';
+            } else if (userData.type === 'process') {
+                tooltipText = 'Click: ' + (userData.name || 'Process');
+            } else if (userData.type === 'hardware') {
+                tooltipText = 'Click: ' + (userData.name || 'Hardware');
+            } else if (userData.type === 'protectionRing') {
+                tooltipText = 'Click: ' + (userData.name || 'Protection Ring');
+            } else if (userData.type === 'cpu') {
+                tooltipText = 'Click: CPU Tower';
+            } else if (userData.type === 'resource') {
+                tooltipText = 'Click: ' + (userData.id || 'Resource');
+            } else if (userData.name) {
+                tooltipText = 'Click: ' + userData.name;
+            } else {
+                tooltipText = 'Click for details';
+            }
+            
+            tooltip.textContent = tooltipText;
+            tooltip.style.display = 'block';
+            tooltip.style.left = (event.clientX + 15) + 'px';
+            tooltip.style.top = (event.clientY + 15) + 'px';
+            
+            renderer.domElement.style.cursor = 'pointer';
+        } else {
+            tooltip.style.display = 'none';
+            renderer.domElement.style.cursor = 'grab';
+        }
+    } else {
+        tooltip.style.display = 'none';
+        renderer.domElement.style.cursor = 'grab';
+    }
+}
+
 function animate() {
     requestAnimationFrame(animate);
     
     const delta = clock.getDelta();
     
     // Animate messages
-    messages.forEach((msg, index)=> {
+    messages.forEach((msg, index) => {
         msg.progress += delta * 0.5;
         
-        if (msg.progress >= 1){
+        if (msg.progress >= 1) {
             scene.remove(msg.mesh);
             messages.splice(index, 1);
             
             // Update receiver's clock
             const to = nodes.get(msg.to);
-            if (to){
+            if (to) {
                 to.logicalClock++;
             }
         } else {
             const from = nodes.get(msg.from);
             const to = nodes.get(msg.to);
-            if (from && to){
+            if (from && to) {
                 msg.mesh.position.lerpVectors(from.position, to.position, msg.progress);
             }
         }
@@ -432,7 +544,7 @@ function animate() {
     
     // Gentle node animation
     nodes.forEach(node => {
-        if (node.isAlive){
+        if (node.isAlive) {
             node.mesh.rotation.y += delta * 0.5;
         }
     });

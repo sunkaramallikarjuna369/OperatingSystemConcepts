@@ -37,7 +37,7 @@ let infoPanel;
 /**
  * Initialize the Three.js scene
  */
-function initScene(container){
+function initScene(container) {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(CONFIG.colors.background);
     
@@ -68,6 +68,7 @@ function initScene(container){
     
     window.addEventListener('resize', function() { onWindowResize(container); });
     renderer.domElement.addEventListener('click', onMouseClick);
+    renderer.domElement.addEventListener('mousemove', onMouseMove);
     
     animate();
 }
@@ -80,7 +81,7 @@ function createMemoryWalls() {
     const physicalWall = new THREE.Group();
     physicalWall.position.set(8, 0, 0);
     
-    for (let i = 0; i < CONFIG.frameCount; i++){
+    for (let i = 0; i < CONFIG.frameCount; i++) {
         const row = Math.floor(i / 4);
         const col = i % 4;
         
@@ -113,12 +114,12 @@ function createMemoryWalls() {
 /**
  * Create logical memory for a process
  */
-function createLogicalMemory(processId, xPos, color){
+function createLogicalMemory(processId, xPos, color) {
     const processPages = [];
     const logicalWall = new THREE.Group();
     logicalWall.position.set(xPos, 0, 0);
     
-    for (let i = 0; i < 8; i++){
+    for (let i = 0; i < 8; i++) {
         const row = Math.floor(i / 4);
         const col = i % 4;
         
@@ -196,7 +197,7 @@ function createInitialMappings() {
         { page: 4, frame: 12 },
     ];
     
-    mappings.forEach(({ page, frame })=> {
+    mappings.forEach(({ page, frame }) => {
         mapPageToFrame('P1', page, frame);
     });
 }
@@ -204,7 +205,7 @@ function createInitialMappings() {
 /**
  * Map a page to a frame
  */
-function mapPageToFrame(processId, pageNum, frameNum){
+function mapPageToFrame(processId, pageNum, frameNum) {
     const processPages = pages.get(processId);
     if (!processPages || pageNum >= processPages.length) return;
     if (frameNum >= frames.length) return;
@@ -238,7 +239,7 @@ function mapPageToFrame(processId, pageNum, frameNum){
 /**
  * Create a line showing page-to-frame mapping
  */
-function createMappingLine(page, frame){
+function createMappingLine(page, frame) {
     const pagePos = new THREE.Vector3();
     page.mesh.getWorldPosition(pagePos);
     
@@ -282,29 +283,52 @@ function addLighting() {
 /**
  * Create info panel
  */
-function createInfoPanel(container){
+function createInfoPanel(container) {
     infoPanel = document.createElement('div');
     infoPanel.id = 'info-panel';
     infoPanel.style.cssText = `
         position: absolute;
         top: 20px;
         right: 20px;
-        width: 300px;
-        padding: 20px;
-        background: rgba(10, 10, 26, 0.9);
-        border: 1px solid #00ff88;
-        border-radius: 10px;
+        width: 320px;
+        padding: 25px;
+        background: rgba(0, 20, 40, 0.95);
+        border: 2px solid #00ffff;
+        border-radius: 15px;
         color: white;
         font-family: 'Segoe UI', Arial, sans-serif;
         display: none;
+        box-shadow: 0 0 30px rgba(0, 255, 255, 0.3);
+        z-index: 1000;
     `;
     container.appendChild(infoPanel);
+    // Create hover tooltip
+    var hoverTooltip = document.createElement('div');
+    hoverTooltip.id = 'hover-tooltip';
+    hoverTooltip.style.cssText = `
+        position: absolute;
+        padding: 10px 15px;
+        background: rgba(0, 40, 60, 0.95);
+        border: 1px solid #00ffff;
+        border-radius: 8px;
+        color: #00ffff;
+        font-family: 'Segoe UI', Arial, sans-serif;
+        font-size: 14px;
+        pointer-events: none;
+        display: none;
+        z-index: 999;
+        white-space: nowrap;
+        box-shadow: 0 0 15px rgba(0, 255, 255, 0.2);
+    `;
+    container.appendChild(hoverTooltip);
+    window.hoverTooltip = hoverTooltip;
+
 }
 
 /**
  * Translate a logical address to physical
  */
-function translateAddress(logicalAddress){
+function translateAddress(logicalAddress) {
     const pageSize = CONFIG.pageSize;
     const pageNumber = Math.floor(logicalAddress / pageSize);
     const offset = logicalAddress % pageSize;
@@ -312,7 +336,7 @@ function translateAddress(logicalAddress){
     // Find page table entry
     const entry = pageTable.find(e => e.pageNumber === pageNumber && e.processId === 'P1');
     
-    if (!entry){
+    if (!entry) {
         showTranslationResult(logicalAddress, pageNumber, offset, null, 'PAGE FAULT');
         return;
     }
@@ -327,7 +351,7 @@ function translateAddress(logicalAddress){
 /**
  * Show translation result
  */
-function showTranslationResult(logical, pageNum, offset, physical, status){
+function showTranslationResult(logical, pageNum, offset, physical, status) {
     const statusColor = status === 'SUCCESS' ? '#00ff88' : '#ff4444';
     
     infoPanel.innerHTML = `
@@ -348,7 +372,7 @@ function showTranslationResult(logical, pageNum, offset, physical, status){
 /**
  * Animate the translation path
  */
-function animateTranslation(pageNum, frameNum){
+function animateTranslation(pageNum, frameNum) {
     const p1Pages = pages.get('P1');
     if (!p1Pages || pageNum >= p1Pages.length) return;
     
@@ -360,7 +384,7 @@ function animateTranslation(pageNum, frameNum){
     (frame.mesh.material).emissiveIntensity = 0.8;
     
     // Reset after delay
-    setTimeout(()=> {
+    setTimeout(() => {
         (page.mesh.material).emissiveIntensity = 0.2;
         (frame.mesh.material).emissiveIntensity = 0.2;
     }, 2000);
@@ -369,7 +393,7 @@ function animateTranslation(pageNum, frameNum){
 /**
  * Handle mouse click
  */
-function onMouseClick(event){
+function onMouseClick(event) {
     const rect = renderer.domElement.getBoundingClientRect();
     const mouse = new THREE.Vector2(
         ((event.clientX - rect.left) / rect.width) * 2 - 1,
@@ -384,11 +408,11 @@ function onMouseClick(event){
     
     const intersects = raycaster.intersectObjects(meshes);
     
-    if (intersects.length > 0){
+    if (intersects.length > 0) {
         const userData = intersects[0].object.userData;
-        if (userData.type === 'frame'){
+        if (userData.type === 'frame') {
             showFrameInfo(userData.frameNumber);
-        } else if (userData.type === 'page'){
+        } else if (userData.type === 'page') {
             showPageInfo(userData.processId, userData.pageNumber);
         }
     }
@@ -397,7 +421,7 @@ function onMouseClick(event){
 /**
  * Show frame info
  */
-function showFrameInfo(frameNum){
+function showFrameInfo(frameNum) {
     const frame = frames[frameNum];
     const page = frame.page;
     
@@ -420,7 +444,7 @@ function showFrameInfo(frameNum){
 /**
  * Show page info
  */
-function showPageInfo(processId, pageNum){
+function showPageInfo(processId, pageNum) {
     const processPages = pages.get(processId);
     if (!processPages) return;
     
@@ -442,7 +466,7 @@ function showPageInfo(processId, pageNum){
 /**
  * Handle window resize
  */
-function onWindowResize(container){
+function onWindowResize(container) {
     camera.aspect = container.clientWidth / container.clientHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(container.clientWidth, container.clientHeight);
@@ -451,6 +475,94 @@ function onWindowResize(container){
 /**
  * Animation loop
  */
+
+
+/**
+ * Handle mouse move for hover effects
+ */
+function onMouseMove(event) {
+    var rect = renderer.domElement.getBoundingClientRect();
+    var mouse = new THREE.Vector2(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1
+    );
+    
+    var raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(mouse, camera);
+    
+    var intersects = raycaster.intersectObjects(scene.children, true);
+    
+    // Reset all highlights
+    scene.traverse(function(obj) {
+        if (obj.userData && obj.userData.originalEmissive !== undefined) {
+            if (obj.material && obj.material.emissiveIntensity !== undefined) {
+                obj.material.emissiveIntensity = obj.userData.originalEmissive;
+            }
+        }
+    });
+    
+    var tooltip = window.hoverTooltip;
+    if (!tooltip) return;
+    
+    if (intersects.length > 0) {
+        var object = intersects[0].object;
+        var userData = object.userData;
+        
+        // Find parent with userData if current object doesn't have it
+        var current = object;
+        while (current && (!current.userData || !current.userData.type)) {
+            current = current.parent;
+        }
+        if (current && current.userData && current.userData.type) {
+            userData = current.userData;
+            object = current;
+        }
+        
+        if (userData && userData.type) {
+            // Store original emissive and highlight
+            if (object.material && object.material.emissiveIntensity !== undefined) {
+                if (object.userData.originalEmissive === undefined) {
+                    object.userData.originalEmissive = object.material.emissiveIntensity;
+                }
+                object.material.emissiveIntensity = 0.8;
+            }
+            
+            // Show tooltip
+            var tooltipText = '';
+            if (userData.type === 'kernel') {
+                tooltipText = 'Click to learn about the Kernel';
+            } else if (userData.type === 'process') {
+                tooltipText = 'Click: ' + (userData.name || 'Process');
+            } else if (userData.type === 'hardware') {
+                tooltipText = 'Click: ' + (userData.name || 'Hardware');
+            } else if (userData.type === 'protectionRing') {
+                tooltipText = 'Click: ' + (userData.name || 'Protection Ring');
+            } else if (userData.type === 'cpu') {
+                tooltipText = 'Click: CPU Tower';
+            } else if (userData.type === 'resource') {
+                tooltipText = 'Click: ' + (userData.id || 'Resource');
+            } else if (userData.name) {
+                tooltipText = 'Click: ' + userData.name;
+            } else {
+                tooltipText = 'Click for details';
+            }
+            
+            tooltip.textContent = tooltipText;
+            tooltip.style.display = 'block';
+            tooltip.style.left = (event.clientX + 15) + 'px';
+            tooltip.style.top = (event.clientY + 15) + 'px';
+            
+            renderer.domElement.style.cursor = 'pointer';
+        } else {
+            tooltip.style.display = 'none';
+            renderer.domElement.style.cursor = 'grab';
+        }
+    } else {
+        tooltip.style.display = 'none';
+        renderer.domElement.style.cursor = 'grab';
+    }
+}
+
 function animate() {
     requestAnimationFrame(animate);
     

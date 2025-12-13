@@ -46,7 +46,7 @@ let metricsPanel;
 /**
  * Initialize the Three.js scene
  */
-function initScene(container){
+function initScene(container) {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(CONFIG.colors.background);
     scene.fog = new THREE.FogExp2(CONFIG.colors.background, 0.02);
@@ -83,6 +83,7 @@ function initScene(container){
     
     window.addEventListener('resize', function() { onWindowResize(container); });
     renderer.domElement.addEventListener('click', onMouseClick);
+    renderer.domElement.addEventListener('mousemove', onMouseMove);
     
     animate();
 }
@@ -175,7 +176,7 @@ function createCPUStation() {
     cpuStation.add(core);
     
     // Energy rings
-    for (let i = 0; i < 3; i++){
+    for (let i = 0; i < 3; i++) {
         const ringGeometry = new THREE.TorusGeometry(1.3 + i * 0.2, 0.03, 8, 32);
         const ringMaterial = new THREE.MeshBasicMaterial({
             color: CONFIG.colors.cpu,
@@ -205,7 +206,7 @@ function createInitialProcesses() {
         { name: 'P5', burstTime: 4, priority: 1 },
     ];
     
-    processData.forEach((data, index)=> {
+    processData.forEach((data, index) => {
         createProcess(index + 1, data.name, data.burstTime, data.priority, index);
     });
 }
@@ -213,7 +214,7 @@ function createInitialProcesses() {
 /**
  * Create a single process
  */
-function createProcess(id, name, burstTime, priority, queuePosition){
+function createProcess(id, name, burstTime, priority, queuePosition) {
     const angle = (queuePosition / 8) * Math.PI * 2 + Math.PI / 2;
     const size = CONFIG.processBaseSize + burstTime * 0.08;
     
@@ -279,7 +280,7 @@ function addLighting() {
 /**
  * Create info and metrics panels
  */
-function createPanels(container){
+function createPanels(container) {
     // Info panel
     infoPanel = document.createElement('div');
     infoPanel.id = 'info-panel';
@@ -287,16 +288,39 @@ function createPanels(container){
         position: absolute;
         top: 20px;
         right: 20px;
-        width: 280px;
-        padding: 20px;
-        background: rgba(0, 20, 40, 0.9);
-        border: 1px solid #00ffff;
-        border-radius: 10px;
+        width: 320px;
+        padding: 25px;
+        background: rgba(0, 20, 40, 0.95);
+        border: 2px solid #00ffff;
+        border-radius: 15px;
         color: white;
         font-family: 'Segoe UI', Arial, sans-serif;
         display: none;
+        box-shadow: 0 0 30px rgba(0, 255, 255, 0.3);
+        z-index: 1000;
     `;
     container.appendChild(infoPanel);
+    // Create hover tooltip
+    var hoverTooltip = document.createElement('div');
+    hoverTooltip.id = 'hover-tooltip';
+    hoverTooltip.style.cssText = `
+        position: absolute;
+        padding: 10px 15px;
+        background: rgba(0, 40, 60, 0.95);
+        border: 1px solid #00ffff;
+        border-radius: 8px;
+        color: #00ffff;
+        font-family: 'Segoe UI', Arial, sans-serif;
+        font-size: 14px;
+        pointer-events: none;
+        display: none;
+        z-index: 999;
+        white-space: nowrap;
+        box-shadow: 0 0 15px rgba(0, 255, 255, 0.2);
+    `;
+    container.appendChild(hoverTooltip);
+    window.hoverTooltip = hoverTooltip;
+
     
     // Metrics panel
     metricsPanel = document.createElement('div');
@@ -339,12 +363,12 @@ function updateMetricsPanel() {
 function calculateMetrics() {
     const completed = processes.filter(p => p.state === 'completed');
     
-    if (completed.length === 0){
+    if (completed.length === 0) {
         return { avgWaitingTime: 0, avgTurnaroundTime: 0, cpuUtilization: 0, throughput: 0 };
     }
     
-    const totalWaiting = completed.reduce((sum, p)=> sum + p.waitingTime, 0);
-    const totalTurnaround = completed.reduce((sum, p)=> sum + p.turnaroundTime, 0);
+    const totalWaiting = completed.reduce((sum, p) => sum + p.waitingTime, 0);
+    const totalTurnaround = completed.reduce((sum, p) => sum + p.turnaroundTime, 0);
     
     return {
         avgWaitingTime: totalWaiting / completed.length,
@@ -357,7 +381,7 @@ function calculateMetrics() {
 /**
  * Handle mouse click
  */
-function onMouseClick(event){
+function onMouseClick(event) {
     const rect = renderer.domElement.getBoundingClientRect();
     const mouse = new THREE.Vector2(
         ((event.clientX - rect.left) / rect.width) * 2 - 1,
@@ -369,11 +393,11 @@ function onMouseClick(event){
     
     const intersects = raycaster.intersectObjects(scene.children, true);
     
-    for (const intersect of intersects){
+    for (const intersect of intersects) {
         const userData = intersect.object.userData;
-        if (userData.type === 'process'){
+        if (userData.type === 'process') {
             const process = processes.find(p => p.id === userData.id);
-            if (process){
+            if (process) {
                 showProcessInfo(process);
                 return;
             }
@@ -384,7 +408,7 @@ function onMouseClick(event){
 /**
  * Show process information
  */
-function showProcessInfo(process){
+function showProcessInfo(process) {
     const priorityText = process.priority === 1 ? 'High' : process.priority === 2 ? 'Medium' : 'Low';
     infoPanel.innerHTML = `
         <h3 style="color: #00ffff; margin: 0 0 15px 0;">Process ${process.name}</h3>
@@ -402,7 +426,7 @@ function showProcessInfo(process){
 /**
  * Handle window resize
  */
-function onWindowResize(container){
+function onWindowResize(container) {
     camera.aspect = container.clientWidth / container.clientHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(container.clientWidth, container.clientHeight);
@@ -415,13 +439,13 @@ function getNextProcess() {
     const ready = processes.filter(p => p.state === 'ready');
     if (ready.length === 0) return null;
     
-    switch (currentAlgorithm){
+    switch (currentAlgorithm) {
         case 'fcfs':
             return ready[0];
         case 'sjf':
-            return ready.reduce((min, p)=> p.remainingTime < min.remainingTime ? p : min);
+            return ready.reduce((min, p) => p.remainingTime < min.remainingTime ? p : min);
         case 'priority':
-            return ready.reduce((min, p)=> p.priority < min.priority ? p : min);
+            return ready.reduce((min, p) => p.priority < min.priority ? p : min);
         case 'round_robin':
             return ready[0];
         default:
@@ -436,9 +460,9 @@ function simulationStep() {
     if (!isRunning) return;
     
     // If no process is running, get next one
-    if (!runningProcess){
+    if (!runningProcess) {
         runningProcess = getNextProcess();
-        if (runningProcess){
+        if (runningProcess) {
             runningProcess.state = 'running';
             quantumRemaining = timeQuantum;
             moveProcessToCPU(runningProcess);
@@ -446,22 +470,22 @@ function simulationStep() {
     }
     
     // Process execution
-    if (runningProcess){
+    if (runningProcess) {
         runningProcess.remainingTime--;
         
-        if (currentAlgorithm === 'round_robin'){
+        if (currentAlgorithm === 'round_robin') {
             quantumRemaining--;
         }
         
         // Check if process completed
-        if (runningProcess.remainingTime <= 0){
+        if (runningProcess.remainingTime <= 0) {
             runningProcess.state = 'completed';
             runningProcess.turnaroundTime = currentTime - runningProcess.arrivalTime;
             moveProcessToCompleted(runningProcess);
             runningProcess = null;
         }
         // Check if quantum expired (Round Robin)
-        else if (currentAlgorithm === 'round_robin' && quantumRemaining <= 0){
+        else if (currentAlgorithm === 'round_robin' && quantumRemaining <= 0) {
             runningProcess.state = 'ready';
             moveProcessToQueue(runningProcess);
             runningProcess = null;
@@ -478,7 +502,7 @@ function simulationStep() {
 /**
  * Move process to CPU station
  */
-function moveProcessToCPU(process){
+function moveProcessToCPU(process) {
     const targetPos = new THREE.Vector3(0, 2, 0);
     animateProcessMove(process.mesh, targetPos);
     (process.mesh.material).emissiveIntensity = 0.5;
@@ -487,7 +511,7 @@ function moveProcessToCPU(process){
 /**
  * Move process back to queue
  */
-function moveProcessToQueue(process){
+function moveProcessToQueue(process) {
     const ready = processes.filter(p => p.state === 'ready');
     const angle = (ready.length / 8) * Math.PI * 2 + Math.PI / 2;
     const x = Math.cos(angle) * CONFIG.conveyorRadius;
@@ -500,7 +524,7 @@ function moveProcessToQueue(process){
 /**
  * Move process to completed area
  */
-function moveProcessToCompleted(process){
+function moveProcessToCompleted(process) {
     const targetPos = new THREE.Vector3(15, 0, 0);
     animateProcessMove(process.mesh, targetPos);
     (process.mesh.material).color.setHex(CONFIG.colors.completed);
@@ -510,7 +534,7 @@ function moveProcessToCompleted(process){
 /**
  * Animate process movement
  */
-function animateProcessMove(mesh, target){
+function animateProcessMove(mesh, target) {
     const start = mesh.position.clone();
     const duration = 500;
     const startTime = Date.now();
@@ -522,7 +546,7 @@ function animateProcessMove(mesh, target){
         
         mesh.position.lerpVectors(start, target, eased);
         
-        if (t < 1){
+        if (t < 1) {
             requestAnimationFrame(update);
         }
     }
@@ -533,6 +557,94 @@ function animateProcessMove(mesh, target){
 /**
  * Animation loop
  */
+
+
+/**
+ * Handle mouse move for hover effects
+ */
+function onMouseMove(event) {
+    var rect = renderer.domElement.getBoundingClientRect();
+    var mouse = new THREE.Vector2(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1
+    );
+    
+    var raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(mouse, camera);
+    
+    var intersects = raycaster.intersectObjects(scene.children, true);
+    
+    // Reset all highlights
+    scene.traverse(function(obj) {
+        if (obj.userData && obj.userData.originalEmissive !== undefined) {
+            if (obj.material && obj.material.emissiveIntensity !== undefined) {
+                obj.material.emissiveIntensity = obj.userData.originalEmissive;
+            }
+        }
+    });
+    
+    var tooltip = window.hoverTooltip;
+    if (!tooltip) return;
+    
+    if (intersects.length > 0) {
+        var object = intersects[0].object;
+        var userData = object.userData;
+        
+        // Find parent with userData if current object doesn't have it
+        var current = object;
+        while (current && (!current.userData || !current.userData.type)) {
+            current = current.parent;
+        }
+        if (current && current.userData && current.userData.type) {
+            userData = current.userData;
+            object = current;
+        }
+        
+        if (userData && userData.type) {
+            // Store original emissive and highlight
+            if (object.material && object.material.emissiveIntensity !== undefined) {
+                if (object.userData.originalEmissive === undefined) {
+                    object.userData.originalEmissive = object.material.emissiveIntensity;
+                }
+                object.material.emissiveIntensity = 0.8;
+            }
+            
+            // Show tooltip
+            var tooltipText = '';
+            if (userData.type === 'kernel') {
+                tooltipText = 'Click to learn about the Kernel';
+            } else if (userData.type === 'process') {
+                tooltipText = 'Click: ' + (userData.name || 'Process');
+            } else if (userData.type === 'hardware') {
+                tooltipText = 'Click: ' + (userData.name || 'Hardware');
+            } else if (userData.type === 'protectionRing') {
+                tooltipText = 'Click: ' + (userData.name || 'Protection Ring');
+            } else if (userData.type === 'cpu') {
+                tooltipText = 'Click: CPU Tower';
+            } else if (userData.type === 'resource') {
+                tooltipText = 'Click: ' + (userData.id || 'Resource');
+            } else if (userData.name) {
+                tooltipText = 'Click: ' + userData.name;
+            } else {
+                tooltipText = 'Click for details';
+            }
+            
+            tooltip.textContent = tooltipText;
+            tooltip.style.display = 'block';
+            tooltip.style.left = (event.clientX + 15) + 'px';
+            tooltip.style.top = (event.clientY + 15) + 'px';
+            
+            renderer.domElement.style.cursor = 'pointer';
+        } else {
+            tooltip.style.display = 'none';
+            renderer.domElement.style.cursor = 'grab';
+        }
+    } else {
+        tooltip.style.display = 'none';
+        renderer.domElement.style.cursor = 'grab';
+    }
+}
+
 function animate() {
     requestAnimationFrame(animate);
     
@@ -542,14 +654,14 @@ function animate() {
     controls.update();
     
     // Animate CPU rings
-    cpuStation.children.forEach((child)=> {
-        if (child.userData.rotationSpeed){
+    cpuStation.children.forEach((child) => {
+        if (child.userData.rotationSpeed) {
             child.rotation.z += delta * child.userData.rotationSpeed;
         }
     });
     
     // Pulse running process
-    if (runningProcess){
+    if (runningProcess) {
         const scale = 1 + Math.sin(time * 5) * 0.1;
         runningProcess.mesh.scale.set(scale, scale, scale);
     }
@@ -558,15 +670,15 @@ function animate() {
 }
 
 // Export functions for UI controls
-function setAlgorithm(algorithm){
+function setAlgorithm(algorithm) {
     currentAlgorithm = algorithm;
 }
 
-function setTimeQuantum(quantum){
+function setTimeQuantum(quantum) {
     timeQuantum = quantum;
 }
 
-function setSimulationSpeed(speed){
+function setSimulationSpeed(speed) {
     simulationSpeed = speed;
 }
 
@@ -589,7 +701,7 @@ function resetSimulation() {
     runningProcess = null;
     
     // Reset all processes
-    processes.forEach((p, index)=> {
+    processes.forEach((p, index) => {
         p.state = 'ready';
         p.remainingTime = p.burstTime;
         p.waitingTime = 0;

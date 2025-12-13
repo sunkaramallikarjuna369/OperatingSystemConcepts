@@ -37,7 +37,7 @@ let statsPanel;
 /**
  * Initialize the Three.js scene
  */
-function initScene(container){
+function initScene(container) {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(CONFIG.colors.background);
     
@@ -124,7 +124,7 @@ function createMemoryRings() {
  * Create RAM frame slots
  */
 function createRAMSlots() {
-    for (let i = 0; i < CONFIG.ramFrames; i++){
+    for (let i = 0; i < CONFIG.ramFrames; i++) {
         const angle = (i / CONFIG.ramFrames) * Math.PI * 2;
         const x = Math.cos(angle) * CONFIG.ramRadius;
         const z = Math.sin(angle) * CONFIG.ramRadius;
@@ -158,7 +158,7 @@ function createStarfield() {
     const starsGeometry = new THREE.BufferGeometry();
     const starPositions = [];
     
-    for (let i = 0; i < 1500; i++){
+    for (let i = 0; i < 1500; i++) {
         starPositions.push(
             (Math.random() - 0.5) * 150,
             (Math.random() - 0.5) * 150,
@@ -199,27 +199,51 @@ function addLighting() {
 /**
  * Create info and stats panels
  */
-function createPanels(container){
+function createPanels(container) {
     // Info panel
     infoPanel = document.createElement('div');
     infoPanel.id = 'info-panel';
     infoPanel.style.cssText = `
         position: absolute;
-        top: 100px;
+        top: 20px;
         right: 20px;
-        width: 250px;
-        padding: 15px;
-        background: rgba(5, 5, 21, 0.9);
-        border: 1px solid #00ffff;
-        border-radius: 10px;
+        width: 320px;
+        padding: 25px;
+        background: rgba(0, 20, 40, 0.95);
+        border: 2px solid #00ffff;
+        border-radius: 15px;
         color: white;
         font-family: 'Segoe UI', Arial, sans-serif;
+        display: none;
+        box-shadow: 0 0 30px rgba(0, 255, 255, 0.3);
+        z-index: 1000;
     `;
     infoPanel.innerHTML = `
         <h4 style="color: #00ffff; margin: 0 0 10px 0;">Current State</h4>
         <div id="state-info">Ready to start</div>
     `;
     container.appendChild(infoPanel);
+    // Create hover tooltip
+    var hoverTooltip = document.createElement('div');
+    hoverTooltip.id = 'hover-tooltip';
+    hoverTooltip.style.cssText = `
+        position: absolute;
+        padding: 10px 15px;
+        background: rgba(0, 40, 60, 0.95);
+        border: 1px solid #00ffff;
+        border-radius: 8px;
+        color: #00ffff;
+        font-family: 'Segoe UI', Arial, sans-serif;
+        font-size: 14px;
+        pointer-events: none;
+        display: none;
+        z-index: 999;
+        white-space: nowrap;
+        box-shadow: 0 0 15px rgba(0, 255, 255, 0.2);
+    `;
+    container.appendChild(hoverTooltip);
+    window.hoverTooltip = hoverTooltip;
+
     
     // Stats panel
     statsPanel = document.createElement('div');
@@ -259,7 +283,7 @@ function updateStats() {
 /**
  * Find page in RAM
  */
-function findPageInRAM(pageNum){
+function findPageInRAM(pageNum) {
     return state.ramSlots.findIndex(slot => slot.pageNumber === pageNum);
 }
 
@@ -274,13 +298,13 @@ function findEmptySlot() {
  * Select victim based on algorithm
  */
 function selectVictim() {
-    switch (state.algorithm){
+    switch (state.algorithm) {
         case 'FIFO':
             // Oldest loaded page
             let oldestTime = Infinity;
             let oldestIndex = 0;
-            state.ramSlots.forEach((slot, i)=> {
-                if (slot.loadTime < oldestTime){
+            state.ramSlots.forEach((slot, i) => {
+                if (slot.loadTime < oldestTime) {
                     oldestTime = slot.loadTime;
                     oldestIndex = i;
                 }
@@ -291,8 +315,8 @@ function selectVictim() {
             // Least recently used
             let lruTime = Infinity;
             let lruIndex = 0;
-            state.ramSlots.forEach((slot, i)=> {
-                if (slot.lastUsed < lruTime){
+            state.ramSlots.forEach((slot, i) => {
+                if (slot.lastUsed < lruTime) {
                     lruTime = slot.lastUsed;
                     lruIndex = i;
                 }
@@ -303,18 +327,18 @@ function selectVictim() {
             // Farthest future use
             let farthest = -1;
             let farthestIndex = 0;
-            state.ramSlots.forEach((slot, i)=> {
+            state.ramSlots.forEach((slot, i) => {
                 if (slot.pageNumber === null) return;
                 
                 const nextUse = state.referenceString
                     .slice(state.currentIndex + 1)
                     .indexOf(slot.pageNumber);
                 
-                if (nextUse === -1){
+                if (nextUse === -1) {
                     // Never used again - best victim
                     farthestIndex = i;
                     farthest = Infinity;
-                } else if (nextUse > farthest){
+                } else if (nextUse > farthest) {
                     farthest = nextUse;
                     farthestIndex = i;
                 }
@@ -323,9 +347,9 @@ function selectVictim() {
             
         case 'Clock':
             // Second chance / Clock algorithm
-            for (let attempts = 0; attempts < CONFIG.ramFrames * 2; attempts++){
+            for (let attempts = 0; attempts < CONFIG.ramFrames * 2; attempts++) {
                 const i = attempts % CONFIG.ramFrames;
-                if (!state.ramSlots[i].referenceBit){
+                if (!state.ramSlots[i].referenceBit) {
                     return i;
                 }
                 state.ramSlots[i].referenceBit = false;
@@ -341,7 +365,7 @@ function selectVictim() {
  * Execute one step of the simulation
  */
 function step() {
-    if (state.currentIndex >= state.referenceString.length){
+    if (state.currentIndex >= state.referenceString.length) {
         updateInfoPanel('Simulation complete!', '#00ff88');
         return;
     }
@@ -349,7 +373,7 @@ function step() {
     const pageNum = state.referenceString[state.currentIndex];
     const slotIndex = findPageInRAM(pageNum);
     
-    if (slotIndex !== -1){
+    if (slotIndex !== -1) {
         // Page hit
         state.ramSlots[slotIndex].lastUsed = state.currentIndex;
         state.ramSlots[slotIndex].referenceBit = true;
@@ -360,7 +384,7 @@ function step() {
         state.pageFaults++;
         
         let targetSlot = findEmptySlot();
-        if (targetSlot === -1){
+        if (targetSlot === -1) {
             targetSlot = selectVictim();
             const victimPage = state.ramSlots[targetSlot].pageNumber;
             highlightSlot(targetSlot, CONFIG.colors.victim);
@@ -375,7 +399,7 @@ function step() {
         state.ramSlots[targetSlot].lastUsed = state.currentIndex;
         state.ramSlots[targetSlot].referenceBit = true;
         
-        setTimeout(()=> highlightSlot(targetSlot, CONFIG.colors.activePage), 300);
+        setTimeout(() => highlightSlot(targetSlot, CONFIG.colors.activePage), 300);
     }
     
     state.currentIndex++;
@@ -386,13 +410,13 @@ function step() {
 /**
  * Highlight a RAM slot
  */
-function highlightSlot(index, color){
+function highlightSlot(index, color) {
     const slot = state.ramSlots[index];
     (slot.mesh.material).color.setHex(color);
     (slot.mesh.material).emissive.setHex(color);
     (slot.mesh.material).emissiveIntensity = 0.5;
     
-    setTimeout(()=> {
+    setTimeout(() => {
         (slot.mesh.material).emissiveIntensity = 0.2;
     }, 500);
 }
@@ -401,8 +425,8 @@ function highlightSlot(index, color){
  * Update slot visual labels
  */
 function updateSlotLabels() {
-    state.ramSlots.forEach((slot, i)=> {
-        if (slot.pageNumber !== null){
+    state.ramSlots.forEach((slot, i) => {
+        if (slot.pageNumber !== null) {
             (slot.mesh.material).color.setHex(CONFIG.colors.activePage);
         } else {
             (slot.mesh.material).color.setHex(0x333355);
@@ -413,11 +437,11 @@ function updateSlotLabels() {
 /**
  * Update info panel
  */
-function updateInfoPanel(message, color){
+function updateInfoPanel(message, color) {
     const stateInfo = document.getElementById('state-info');
-    if (stateInfo){
+    if (stateInfo) {
         const ramContents = state.ramSlots
-            .map((s, i)=> s.pageNumber !== null ? `[${s.pageNumber}]` : '[ ]')
+            .map((s, i) => s.pageNumber !== null ? `[${s.pageNumber}]` : '[ ]')
             .join(' ');
         
         stateInfo.innerHTML = `
@@ -430,7 +454,7 @@ function updateInfoPanel(message, color){
 /**
  * Set the algorithm
  */
-function setAlgorithm(algo){
+function setAlgorithm(algo) {
     state.algorithm = algo;
     updateStats();
 }
@@ -438,9 +462,9 @@ function setAlgorithm(algo){
 /**
  * Set reference string
  */
-function setReferenceString(str){
+function setReferenceString(str) {
     const nums = str.split(',').map(s => parseInt(s.trim())).filter(n => !isNaN(n));
-    if (nums.length > 0){
+    if (nums.length > 0) {
         state.referenceString = nums;
         reset();
     }
@@ -470,8 +494,8 @@ function autoRun() {
     if (state.currentIndex >= state.referenceString.length) return;
     
     state.isRunning = true;
-    const interval = setInterval(()=> {
-        if (!state.isRunning || state.currentIndex >= state.referenceString.length){
+    const interval = setInterval(() => {
+        if (!state.isRunning || state.currentIndex >= state.referenceString.length) {
             clearInterval(interval);
             state.isRunning = false;
             return;
@@ -490,14 +514,14 @@ function stopRun() {
 /**
  * Set simulation speed
  */
-function setSpeed(speed){
+function setSpeed(speed) {
     state.speed = speed;
 }
 
 /**
  * Handle window resize
  */
-function onWindowResize(container){
+function onWindowResize(container) {
     camera.aspect = container.clientWidth / container.clientHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(container.clientWidth, container.clientHeight);
@@ -506,6 +530,94 @@ function onWindowResize(container){
 /**
  * Animation loop
  */
+
+
+/**
+ * Handle mouse move for hover effects
+ */
+function onMouseMove(event) {
+    var rect = renderer.domElement.getBoundingClientRect();
+    var mouse = new THREE.Vector2(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1
+    );
+    
+    var raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(mouse, camera);
+    
+    var intersects = raycaster.intersectObjects(scene.children, true);
+    
+    // Reset all highlights
+    scene.traverse(function(obj) {
+        if (obj.userData && obj.userData.originalEmissive !== undefined) {
+            if (obj.material && obj.material.emissiveIntensity !== undefined) {
+                obj.material.emissiveIntensity = obj.userData.originalEmissive;
+            }
+        }
+    });
+    
+    var tooltip = window.hoverTooltip;
+    if (!tooltip) return;
+    
+    if (intersects.length > 0) {
+        var object = intersects[0].object;
+        var userData = object.userData;
+        
+        // Find parent with userData if current object doesn't have it
+        var current = object;
+        while (current && (!current.userData || !current.userData.type)) {
+            current = current.parent;
+        }
+        if (current && current.userData && current.userData.type) {
+            userData = current.userData;
+            object = current;
+        }
+        
+        if (userData && userData.type) {
+            // Store original emissive and highlight
+            if (object.material && object.material.emissiveIntensity !== undefined) {
+                if (object.userData.originalEmissive === undefined) {
+                    object.userData.originalEmissive = object.material.emissiveIntensity;
+                }
+                object.material.emissiveIntensity = 0.8;
+            }
+            
+            // Show tooltip
+            var tooltipText = '';
+            if (userData.type === 'kernel') {
+                tooltipText = 'Click to learn about the Kernel';
+            } else if (userData.type === 'process') {
+                tooltipText = 'Click: ' + (userData.name || 'Process');
+            } else if (userData.type === 'hardware') {
+                tooltipText = 'Click: ' + (userData.name || 'Hardware');
+            } else if (userData.type === 'protectionRing') {
+                tooltipText = 'Click: ' + (userData.name || 'Protection Ring');
+            } else if (userData.type === 'cpu') {
+                tooltipText = 'Click: CPU Tower';
+            } else if (userData.type === 'resource') {
+                tooltipText = 'Click: ' + (userData.id || 'Resource');
+            } else if (userData.name) {
+                tooltipText = 'Click: ' + userData.name;
+            } else {
+                tooltipText = 'Click for details';
+            }
+            
+            tooltip.textContent = tooltipText;
+            tooltip.style.display = 'block';
+            tooltip.style.left = (event.clientX + 15) + 'px';
+            tooltip.style.top = (event.clientY + 15) + 'px';
+            
+            renderer.domElement.style.cursor = 'pointer';
+        } else {
+            tooltip.style.display = 'none';
+            renderer.domElement.style.cursor = 'grab';
+        }
+    } else {
+        tooltip.style.display = 'none';
+        renderer.domElement.style.cursor = 'grab';
+    }
+}
+
 function animate() {
     requestAnimationFrame(animate);
     

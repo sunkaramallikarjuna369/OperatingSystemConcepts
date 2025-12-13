@@ -34,7 +34,7 @@ let diskBlocks = [];
 /**
  * Initialize the Three.js scene
  */
-function initScene(container){
+function initScene(container) {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(CONFIG.colors.background);
     
@@ -64,6 +64,7 @@ function initScene(container){
     
     window.addEventListener('resize', function() { onWindowResize(container); });
     renderer.domElement.addEventListener('click', onMouseClick);
+    renderer.domElement.addEventListener('mousemove', onMouseMove);
     
     animate();
 }
@@ -100,14 +101,14 @@ function createFileSystemTree() {
 /**
  * Create a file system node
  */
-function createNode(name, type, x, y, z, parent?){
+function createNode(name, type, x, y, z, parent?) {
     let geometry;
-    let color: number;
+    let color;
     
-    if (type === 'directory'){
+    if (type === 'directory') {
         geometry = new THREE.BoxGeometry(1, 0.8, 0.6);
         color = parent ? CONFIG.colors.directory : CONFIG.colors.root;
-    } else if (type === 'symlink'){
+    } else if (type === 'symlink') {
         geometry = new THREE.OctahedronGeometry(0.4);
         color = CONFIG.colors.symlink;
     } else {
@@ -142,7 +143,7 @@ function createNode(name, type, x, y, z, parent?){
     
     mesh.userData = { node };
     
-    if (parent && parent.children){
+    if (parent && parent.children) {
         parent.children.push(node);
     }
     
@@ -152,7 +153,7 @@ function createNode(name, type, x, y, z, parent?){
 /**
  * Draw connection lines between nodes
  */
-function drawConnections(node){
+function drawConnections(node) {
     if (!node.children) return;
     
     node.children.forEach(child => {
@@ -168,7 +169,7 @@ function drawConnections(node){
             opacity: 0.6,
         });
         
-        if (child.type === 'symlink'){
+        if (child.type === 'symlink') {
             material.opacity = 0.4;
         }
         
@@ -197,7 +198,7 @@ function createDiskVisualization() {
     diskGroup.add(disk);
     
     // Create blocks on disk
-    for (let i = 0; i < 64; i++){
+    for (let i = 0; i < 64; i++) {
         const angle = (i / 64) * Math.PI * 2;
         const ring = Math.floor(i / 16);
         const radius = 2 + ring * 1.5;
@@ -243,29 +244,52 @@ function addLighting() {
 /**
  * Create info panel
  */
-function createInfoPanel(container){
+function createInfoPanel(container) {
     infoPanel = document.createElement('div');
     infoPanel.id = 'info-panel';
     infoPanel.style.cssText = `
         position: absolute;
-        top: 100px;
+        top: 20px;
         right: 20px;
-        width: 280px;
-        padding: 20px;
-        background: rgba(10, 10, 32, 0.9);
-        border: 1px solid #4488ff;
-        border-radius: 10px;
+        width: 320px;
+        padding: 25px;
+        background: rgba(0, 20, 40, 0.95);
+        border: 2px solid #00ffff;
+        border-radius: 15px;
         color: white;
         font-family: 'Segoe UI', Arial, sans-serif;
         display: none;
+        box-shadow: 0 0 30px rgba(0, 255, 255, 0.3);
+        z-index: 1000;
     `;
     container.appendChild(infoPanel);
+    // Create hover tooltip
+    var hoverTooltip = document.createElement('div');
+    hoverTooltip.id = 'hover-tooltip';
+    hoverTooltip.style.cssText = `
+        position: absolute;
+        padding: 10px 15px;
+        background: rgba(0, 40, 60, 0.95);
+        border: 1px solid #00ffff;
+        border-radius: 8px;
+        color: #00ffff;
+        font-family: 'Segoe UI', Arial, sans-serif;
+        font-size: 14px;
+        pointer-events: none;
+        display: none;
+        z-index: 999;
+        white-space: nowrap;
+        box-shadow: 0 0 15px rgba(0, 255, 255, 0.2);
+    `;
+    container.appendChild(hoverTooltip);
+    window.hoverTooltip = hoverTooltip;
+
 }
 
 /**
  * Handle mouse click
  */
-function onMouseClick(event){
+function onMouseClick(event) {
     const rect = renderer.domElement.getBoundingClientRect();
     const mouse = new THREE.Vector2(
         ((event.clientX - rect.left) / rect.width) * 2 - 1,
@@ -278,7 +302,7 @@ function onMouseClick(event){
     const objects = scene.children.filter(obj => obj instanceof THREE.Mesh && obj.userData.node);
     const intersects = raycaster.intersectObjects(objects);
     
-    if (intersects.length > 0){
+    if (intersects.length > 0) {
         const node = intersects[0].object.userData.node;
         selectNode(node);
     }
@@ -287,9 +311,9 @@ function onMouseClick(event){
 /**
  * Select a node and show its info
  */
-function selectNode(node){
+function selectNode(node) {
     // Reset previous selection
-    if (selectedNode){
+    if (selectedNode) {
         (selectedNode.mesh.material).emissiveIntensity = 0.2;
     }
     
@@ -299,7 +323,7 @@ function selectNode(node){
     // Build path
     let path = node.name;
     let current = node.parent;
-    while (current){
+    while (current) {
         path = current.name + (current.name === '/' ? '' : '/') + path;
         current = current.parent;
     }
@@ -325,8 +349,8 @@ function selectNode(node){
 /**
  * Highlight disk blocks for a file
  */
-function highlightBlocks(blocks){
-    diskBlocks.forEach((block, i)=> {
+function highlightBlocks(blocks) {
+    diskBlocks.forEach((block, i) => {
         const material = block.material;
         if (blocks.includes(i)) {
             material.emissive.setHex(CONFIG.colors.file);
@@ -341,7 +365,7 @@ function highlightBlocks(blocks){
 /**
  * Handle window resize
  */
-function onWindowResize(container){
+function onWindowResize(container) {
     camera.aspect = container.clientWidth / container.clientHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(container.clientWidth, container.clientHeight);
@@ -350,13 +374,101 @@ function onWindowResize(container){
 /**
  * Animation loop
  */
+
+
+/**
+ * Handle mouse move for hover effects
+ */
+function onMouseMove(event) {
+    var rect = renderer.domElement.getBoundingClientRect();
+    var mouse = new THREE.Vector2(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1
+    );
+    
+    var raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(mouse, camera);
+    
+    var intersects = raycaster.intersectObjects(scene.children, true);
+    
+    // Reset all highlights
+    scene.traverse(function(obj) {
+        if (obj.userData && obj.userData.originalEmissive !== undefined) {
+            if (obj.material && obj.material.emissiveIntensity !== undefined) {
+                obj.material.emissiveIntensity = obj.userData.originalEmissive;
+            }
+        }
+    });
+    
+    var tooltip = window.hoverTooltip;
+    if (!tooltip) return;
+    
+    if (intersects.length > 0) {
+        var object = intersects[0].object;
+        var userData = object.userData;
+        
+        // Find parent with userData if current object doesn't have it
+        var current = object;
+        while (current && (!current.userData || !current.userData.type)) {
+            current = current.parent;
+        }
+        if (current && current.userData && current.userData.type) {
+            userData = current.userData;
+            object = current;
+        }
+        
+        if (userData && userData.type) {
+            // Store original emissive and highlight
+            if (object.material && object.material.emissiveIntensity !== undefined) {
+                if (object.userData.originalEmissive === undefined) {
+                    object.userData.originalEmissive = object.material.emissiveIntensity;
+                }
+                object.material.emissiveIntensity = 0.8;
+            }
+            
+            // Show tooltip
+            var tooltipText = '';
+            if (userData.type === 'kernel') {
+                tooltipText = 'Click to learn about the Kernel';
+            } else if (userData.type === 'process') {
+                tooltipText = 'Click: ' + (userData.name || 'Process');
+            } else if (userData.type === 'hardware') {
+                tooltipText = 'Click: ' + (userData.name || 'Hardware');
+            } else if (userData.type === 'protectionRing') {
+                tooltipText = 'Click: ' + (userData.name || 'Protection Ring');
+            } else if (userData.type === 'cpu') {
+                tooltipText = 'Click: CPU Tower';
+            } else if (userData.type === 'resource') {
+                tooltipText = 'Click: ' + (userData.id || 'Resource');
+            } else if (userData.name) {
+                tooltipText = 'Click: ' + userData.name;
+            } else {
+                tooltipText = 'Click for details';
+            }
+            
+            tooltip.textContent = tooltipText;
+            tooltip.style.display = 'block';
+            tooltip.style.left = (event.clientX + 15) + 'px';
+            tooltip.style.top = (event.clientY + 15) + 'px';
+            
+            renderer.domElement.style.cursor = 'pointer';
+        } else {
+            tooltip.style.display = 'none';
+            renderer.domElement.style.cursor = 'grab';
+        }
+    } else {
+        tooltip.style.display = 'none';
+        renderer.domElement.style.cursor = 'grab';
+    }
+}
+
 function animate() {
     requestAnimationFrame(animate);
     
     const time = clock.getElapsedTime();
     
     // Gentle rotation for root node
-    if (rootNode){
+    if (rootNode) {
         rootNode.mesh.rotation.y = Math.sin(time * 0.5) * 0.1;
     }
     

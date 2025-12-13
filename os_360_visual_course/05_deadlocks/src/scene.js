@@ -36,7 +36,7 @@ let infoPanel;
 /**
  * Initialize the Three.js scene
  */
-function initScene(container){
+function initScene(container) {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(CONFIG.colors.background);
     
@@ -68,6 +68,7 @@ function initScene(container){
     
     window.addEventListener('resize', function() { onWindowResize(container); });
     renderer.domElement.addEventListener('click', onMouseClick);
+    renderer.domElement.addEventListener('mousemove', onMouseMove);
     
     animate();
 }
@@ -79,7 +80,7 @@ function createStarfield() {
     const starsGeometry = new THREE.BufferGeometry();
     const starPositions = [];
     
-    for (let i = 0; i < 2000; i++){
+    for (let i = 0; i < 2000; i++) {
         starPositions.push(
             (Math.random() - 0.5) * 200,
             (Math.random() - 0.5) * 200,
@@ -123,7 +124,7 @@ function createInitialGraph() {
 /**
  * Create a process node
  */
-function createProcess(id, position){
+function createProcess(id, position) {
     const geometry = new THREE.SphereGeometry(0.6, 32, 32);
     const material = new THREE.MeshStandardMaterial({
         color: CONFIG.colors.process,
@@ -162,7 +163,7 @@ function createProcess(id, position){
 /**
  * Create a resource node
  */
-function createResource(id, position, instances){
+function createResource(id, position, instances) {
     const geometry = new THREE.BoxGeometry(0.8, 0.8, 0.8);
     const material = new THREE.MeshStandardMaterial({
         color: CONFIG.colors.resource,
@@ -190,7 +191,7 @@ function createResource(id, position, instances){
 /**
  * Create an edge between nodes
  */
-function createEdge(from, to, type){
+function createEdge(from, to, type) {
     const fromNode = processes.get(from) || resources.get(from);
     const toNode = processes.get(to) || resources.get(to);
     
@@ -205,7 +206,7 @@ function createEdge(from, to, type){
         linewidth: 2,
     });
     
-    if (type === 'request'){
+    if (type === 'request') {
         material.transparent = true;
         material.opacity = 0.7;
     }
@@ -216,17 +217,17 @@ function createEdge(from, to, type){
     edges.push({ from, to, type, line });
     
     // Update node data
-    if (type === 'assignment'){
+    if (type === 'assignment') {
         const resource = resources.get(from);
         const process = processes.get(to);
-        if (resource && process){
+        if (resource && process) {
             resource.heldBy.push(to);
             resource.available--;
             process.heldResources.push(from);
         }
     } else {
         const process = processes.get(from);
-        if (process){
+        if (process) {
             process.requestedResources.push(to);
         }
     }
@@ -247,23 +248,46 @@ function addLighting() {
 /**
  * Create info panel
  */
-function createInfoPanel(container){
+function createInfoPanel(container) {
     infoPanel = document.createElement('div');
     infoPanel.id = 'info-panel';
     infoPanel.style.cssText = `
         position: absolute;
         top: 20px;
         right: 20px;
-        width: 280px;
-        padding: 20px;
-        background: rgba(5, 5, 16, 0.9);
-        border: 1px solid #ff4444;
-        border-radius: 10px;
+        width: 320px;
+        padding: 25px;
+        background: rgba(0, 20, 40, 0.95);
+        border: 2px solid #00ffff;
+        border-radius: 15px;
         color: white;
         font-family: 'Segoe UI', Arial, sans-serif;
         display: none;
+        box-shadow: 0 0 30px rgba(0, 255, 255, 0.3);
+        z-index: 1000;
     `;
     container.appendChild(infoPanel);
+    // Create hover tooltip
+    var hoverTooltip = document.createElement('div');
+    hoverTooltip.id = 'hover-tooltip';
+    hoverTooltip.style.cssText = `
+        position: absolute;
+        padding: 10px 15px;
+        background: rgba(0, 40, 60, 0.95);
+        border: 1px solid #00ffff;
+        border-radius: 8px;
+        color: #00ffff;
+        font-family: 'Segoe UI', Arial, sans-serif;
+        font-size: 14px;
+        pointer-events: none;
+        display: none;
+        z-index: 999;
+        white-space: nowrap;
+        box-shadow: 0 0 15px rgba(0, 255, 255, 0.2);
+    `;
+    container.appendChild(hoverTooltip);
+    window.hoverTooltip = hoverTooltip;
+
 }
 
 /**
@@ -275,17 +299,17 @@ function detectDeadlock() {
     // Build adjacency list for wait-for graph
     const waitFor = new Map();
     
-    processes.forEach((_, pid)=> {
+    processes.forEach((_, pid) => {
         waitFor.set(pid, []);
     });
     
     // For each request edge, find who holds the resource
     edges.forEach(edge => {
-        if (edge.type === 'request'){
+        if (edge.type === 'request') {
             const resource = resources.get(edge.to);
-            if (resource){
+            if (resource) {
                 resource.heldBy.forEach(holder => {
-                    if (holder !== edge.from){
+                    if (holder !== edge.from) {
                         waitFor.get(edge.from)?.push(holder);
                     }
                 });
@@ -298,13 +322,13 @@ function detectDeadlock() {
     const recStack = new Set();
     const path = [];
     
-    function dfs(node){
+    function dfs(node) {
         visited.add(node);
         recStack.add(node);
         path.push(node);
         
         const neighbors = waitFor.get(node) || [];
-        for (const neighbor of neighbors){
+        for (const neighbor of neighbors) {
             if (!visited.has(neighbor)) {
                 if (dfs(neighbor)) return true;
             } else if (recStack.has(neighbor)) {
@@ -339,7 +363,7 @@ function highlightDeadlock() {
     // Highlight processes in cycle
     deadlockCycle.forEach(pid => {
         const process = processes.get(pid);
-        if (process){
+        if (process) {
             (process.mesh.material).emissive.setHex(CONFIG.colors.deadlock);
             (process.mesh.material).emissiveIntensity = 0.8;
         }
@@ -365,15 +389,15 @@ function highlightDeadlock() {
 function runBankersAlgorithm() {
     // Simplified Banker's Algorithm
     const available = new Map();
-    resources.forEach((r, id)=> available.set(id, r.available));
+    resources.forEach((r, id) => available.set(id, r.available));
     
     const finished = new Set();
     let changed = true;
     
-    while (changed){
+    while (changed) {
         changed = false;
         
-        processes.forEach((process, pid)=> {
+        processes.forEach((process, pid) => {
             if (finished.has(pid)) return;
             
             // Check if process can finish with available resources
@@ -384,7 +408,7 @@ function runBankersAlgorithm() {
                 }
             });
             
-            if (canFinish){
+            if (canFinish) {
                 finished.add(pid);
                 changed = true;
                 
@@ -417,7 +441,7 @@ function runBankersAlgorithm() {
 /**
  * Handle mouse click
  */
-function onMouseClick(event){
+function onMouseClick(event) {
     const rect = renderer.domElement.getBoundingClientRect();
     const mouse = new THREE.Vector2(
         ((event.clientX - rect.left) / rect.width) * 2 - 1,
@@ -431,11 +455,11 @@ function onMouseClick(event){
                     ...Array.from(resources.values()).map(r => r.mesh)];
     const intersects = raycaster.intersectObjects(meshes);
     
-    if (intersects.length > 0){
+    if (intersects.length > 0) {
         const userData = intersects[0].object.userData;
-        if (userData.type === 'process'){
+        if (userData.type === 'process') {
             showProcessInfo(userData.id);
-        } else if (userData.type === 'resource'){
+        } else if (userData.type === 'resource') {
             showResourceInfo(userData.id);
         }
     }
@@ -444,7 +468,7 @@ function onMouseClick(event){
 /**
  * Show process info
  */
-function showProcessInfo(id){
+function showProcessInfo(id) {
     const process = processes.get(id);
     if (!process) return;
     
@@ -462,7 +486,7 @@ function showProcessInfo(id){
 /**
  * Show resource info
  */
-function showResourceInfo(id){
+function showResourceInfo(id) {
     const resource = resources.get(id);
     if (!resource) return;
     
@@ -481,7 +505,7 @@ function showResourceInfo(id){
 /**
  * Handle window resize
  */
-function onWindowResize(container){
+function onWindowResize(container) {
     camera.aspect = container.clientWidth / container.clientHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(container.clientWidth, container.clientHeight);
@@ -490,6 +514,94 @@ function onWindowResize(container){
 /**
  * Animation loop
  */
+
+
+/**
+ * Handle mouse move for hover effects
+ */
+function onMouseMove(event) {
+    var rect = renderer.domElement.getBoundingClientRect();
+    var mouse = new THREE.Vector2(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1
+    );
+    
+    var raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(mouse, camera);
+    
+    var intersects = raycaster.intersectObjects(scene.children, true);
+    
+    // Reset all highlights
+    scene.traverse(function(obj) {
+        if (obj.userData && obj.userData.originalEmissive !== undefined) {
+            if (obj.material && obj.material.emissiveIntensity !== undefined) {
+                obj.material.emissiveIntensity = obj.userData.originalEmissive;
+            }
+        }
+    });
+    
+    var tooltip = window.hoverTooltip;
+    if (!tooltip) return;
+    
+    if (intersects.length > 0) {
+        var object = intersects[0].object;
+        var userData = object.userData;
+        
+        // Find parent with userData if current object doesn't have it
+        var current = object;
+        while (current && (!current.userData || !current.userData.type)) {
+            current = current.parent;
+        }
+        if (current && current.userData && current.userData.type) {
+            userData = current.userData;
+            object = current;
+        }
+        
+        if (userData && userData.type) {
+            // Store original emissive and highlight
+            if (object.material && object.material.emissiveIntensity !== undefined) {
+                if (object.userData.originalEmissive === undefined) {
+                    object.userData.originalEmissive = object.material.emissiveIntensity;
+                }
+                object.material.emissiveIntensity = 0.8;
+            }
+            
+            // Show tooltip
+            var tooltipText = '';
+            if (userData.type === 'kernel') {
+                tooltipText = 'Click to learn about the Kernel';
+            } else if (userData.type === 'process') {
+                tooltipText = 'Click: ' + (userData.name || 'Process');
+            } else if (userData.type === 'hardware') {
+                tooltipText = 'Click: ' + (userData.name || 'Hardware');
+            } else if (userData.type === 'protectionRing') {
+                tooltipText = 'Click: ' + (userData.name || 'Protection Ring');
+            } else if (userData.type === 'cpu') {
+                tooltipText = 'Click: CPU Tower';
+            } else if (userData.type === 'resource') {
+                tooltipText = 'Click: ' + (userData.id || 'Resource');
+            } else if (userData.name) {
+                tooltipText = 'Click: ' + userData.name;
+            } else {
+                tooltipText = 'Click for details';
+            }
+            
+            tooltip.textContent = tooltipText;
+            tooltip.style.display = 'block';
+            tooltip.style.left = (event.clientX + 15) + 'px';
+            tooltip.style.top = (event.clientY + 15) + 'px';
+            
+            renderer.domElement.style.cursor = 'pointer';
+        } else {
+            tooltip.style.display = 'none';
+            renderer.domElement.style.cursor = 'grab';
+        }
+    } else {
+        tooltip.style.display = 'none';
+        renderer.domElement.style.cursor = 'grab';
+    }
+}
+
 function animate() {
     requestAnimationFrame(animate);
     
@@ -509,11 +621,11 @@ function animate() {
     });
     
     // Pulse deadlock cycle
-    if (deadlockCycle.length > 0){
+    if (deadlockCycle.length > 0) {
         const pulse = Math.sin(time * 4) * 0.3 + 0.7;
         deadlockCycle.forEach(pid => {
             const process = processes.get(pid);
-            if (process){
+            if (process) {
                 (process.mesh.material).emissiveIntensity = pulse;
             }
         });
@@ -544,5 +656,7 @@ function resetCamera() {
 
 // Expose functions globally
 window.initScene = initScene;
+window.detectDeadlock = detectDeadlock;
 window.runBankersAlgorithm = runBankersAlgorithm;
+window.resetVisualization = resetVisualization;
 window.resetCamera = resetCamera;
